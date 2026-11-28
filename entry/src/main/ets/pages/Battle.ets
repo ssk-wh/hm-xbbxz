@@ -1,7 +1,8 @@
+import { router } from '@kit.ArkUI';
 import { enemyDefinitions, levels, skills, towerDefinitions } from '../game/content';
 import { LevelDefinition } from '../game/model';
 import { PlayerProfile } from '../game/profile';
-import { ProfileStore } from '../game/storage.ets';
+import { ProfileStore } from '../game/storage';
 import { BattleView } from '../game/BattleView';
 
 @Entry
@@ -12,7 +13,7 @@ struct BattlePage {
 
   aboutToAppear(): void {
     this.profile = new ProfileStore().load();
-    const params = router.getParams();
+    const params = router.getParams() as Record<string, string>;
     const value = params ? params['levelId'] : undefined;
     const levelId = typeof value === 'string' ? value : '';
     const level = levels.find((item) => item.id === levelId);

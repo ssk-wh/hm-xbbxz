@@ -1,7 +1,8 @@
+import { router } from '@kit.ArkUI';
 import { levels } from '../game/content';
 import { LevelDefinition } from '../game/model';
 import { PlayerProfile } from '../game/profile';
-import { ProfileStore } from '../game/storage.ets';
+import { ProfileStore } from '../game/storage';
 
 @Entry
 @Component
@@ -37,7 +38,9 @@ struct Index {
           Toggle({ type: ToggleType.Switch, isOn: this.profile.soundEnabled })
             .onChange((isOn: boolean) => {
               this.profile.soundEnabled = isOn;
-              this.store.save(this.profile);
+              this.store.save(this.profile).catch((error: BusinessError) => {
+                console.warn(`Unable to save profile: ${error.code}`);
+              });
             })
         }
         .alignItems(VerticalAlign.Center)
@@ -72,23 +75,22 @@ struct Index {
 
   @Builder
   private buildLevelCard(level: LevelDefinition) {
-    const unlocked = this.isUnlocked(level);
     Column() {
       Row() {
         Text(level.name)
           .fontSize(22)
           .fontWeight(FontWeight.Bold)
-          .fontColor(unlocked ? '#fff3cf' : '#77848b')
+          .fontColor(this.isUnlocked(level) ? '#fff3cf' : '#77848b')
         Blank()
-        Text(unlocked ? '可挑战' : '未解锁')
+        Text(this.isUnlocked(level) ? '可挑战' : '未解锁')
           .fontSize(14)
-          .fontColor(unlocked ? '#8fe0b0' : '#77848b')
+          .fontColor(this.isUnlocked(level) ? '#8fe0b0' : '#77848b')
       }
       .width('100%')
 
       Text(level.description)
         .fontSize(15)
-        .fontColor(unlocked ? '#c5d0d5' : '#66747b')
+        .fontColor(this.isUnlocked(level) ? '#c5d0d5' : '#66747b')
         .width('100%')
         .margin({ top: 10 })
 
@@ -113,10 +115,10 @@ struct Index {
           .fontSize(15)
           .fontColor('#ffd76f')
         Blank()
-        Text(unlocked ? '进入关卡 ›' : `完成第 ${this.levelNumber(level) - 1} 章解锁`)
+        Text(this.isUnlocked(level) ? '进入关卡 ›' : `完成第 ${this.levelNumber(level) - 1} 章解锁`)
           .fontSize(16)
           .fontWeight(FontWeight.Bold)
-          .fontColor(unlocked ? '#ffffff' : '#66747b')
+          .fontColor(this.isUnlocked(level) ? '#ffffff' : '#66747b')
       }
       .width('100%')
       .margin({ top: 16 })
@@ -124,12 +126,12 @@ struct Index {
     .width('100%')
     .padding(20)
     .margin({ bottom: 14 })
-    .backgroundColor(unlocked ? '#1C2B34' : '#162128')
+    .backgroundColor(this.isUnlocked(level) ? '#1C2B34' : '#162128')
     .borderRadius(18)
-    .border({ width: 1, color: unlocked ? '#40515A' : '#253139' })
-    .opacity(unlocked ? 1 : 0.72)
+    .border({ width: 1, color: this.isUnlocked(level) ? '#40515A' : '#253139' })
+    .opacity(this.isUnlocked(level) ? 1 : 0.72)
     .onClick(() => {
-      if (unlocked) {
+      if (this.isUnlocked(level)) {
         this.openLevel(level.id);
       }
     })

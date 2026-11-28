@@ -10,24 +10,46 @@ export class GameAudio {
   private readonly readySounds: Set<number> = new Set();
   private readonly lastPlayed: Map<string, number> = new Map();
   private enabled: boolean = true;
+  private disposed: boolean = false;
 
   async initialize(context: common.Context, sounds: Map<string, string>): Promise<void> {
+    if (this.disposed) {
+      return;
+    }
     const rendererInfo: audio.AudioRendererInfo = {
       usage: audio.StreamUsage.STREAM_USAGE_MUSIC,
       rendererFlags: 1,
     };
-    this.pool = await media.createSoundPool(16, rendererInfo);
-    this.pool.on('loadComplete', (soundId: number) => {
+    const pool = await media.createSoundPool(16, rendererInfo);
+    if (this.disposed) {
+      await pool.release();
+      return;
+    }
+    this.pool = pool;
+    pool.on('loadComplete', (soundId: number) => {
       this.readySounds.add(soundId);
     });
-    this.pool.on('error', (error: BusinessError) => {
+    pool.on('error', (error: BusinessError) => {
       console.warn(`SoundPool error: ${error.code}`);
     });
 
-    for (const [name, path] of sounds) {
+    for (const name of sounds.keys()) {
+      if (this.disposed) {
+        return;
+      }
+      const path = sounds.get(name);
+      if (path === undefined) {
+        continue;
+      }
       try {
         const descriptor = await context.resourceManager.getRawFd(path);
-        const soundId = await this.pool.load(descriptor.fd, descriptor.offset, descriptor.length);
+        if (this.disposed) {
+          return;
+        }
+        const soundId = await pool.load(descriptor.fd, descriptor.offset, descriptor.length);
+        if (this.disposed) {
+          return;
+        }
         this.soundIds.set(name, soundId);
       } catch (error) {
         console.warn(`Unable to load local sound: ${path}`);
@@ -69,15 +91,17 @@ export class GameAudio {
   }
 
   async release(): Promise<void> {
-    if (!this.pool) {
-      return;
-    }
-    this.pool.off('loadComplete');
-    this.pool.off('error');
-    await this.pool.release();
+    this.disposed = true;
+    const pool = this.pool;
     this.pool = undefined;
     this.soundIds.clear();
     this.readySounds.clear();
     this.lastPlayed.clear();
+    if (!pool) {
+      return;
+    }
+    pool.off('loadComplete');
+    pool.off('error');
+    await pool.release();
   }
 }

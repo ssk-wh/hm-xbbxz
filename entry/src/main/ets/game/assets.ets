@@ -3,10 +3,17 @@ import { image } from '@kit.ImageKit';
 
 export class GameAssets {
   private readonly bitmaps: Map<string, ImageBitmap> = new Map();
+  private readonly context: common.Context;
+  private disposed: boolean = false;
 
-  constructor(private readonly context: common.Context) {}
+  constructor(context: common.Context) {
+    this.context = context;
+  }
 
   async load(paths: string[]): Promise<void> {
+    if (this.disposed) {
+      return;
+    }
     const manager = this.context.resourceManager;
     for (const path of paths) {
       if (path.length === 0 || this.bitmaps.has(path)) {
@@ -14,11 +21,23 @@ export class GameAssets {
       }
       try {
         const data = await manager.getRawFileContent(path);
+        if (this.disposed) {
+          return;
+        }
         const source = image.createImageSource(data.buffer as ArrayBuffer);
-        const pixelMap = await source.createPixelMap();
-        this.bitmaps.set(path, new ImageBitmap(pixelMap));
-        pixelMap.close();
-        source.release();
+        let pixelMap: image.PixelMap | undefined;
+        try {
+          pixelMap = await source.createPixelMap();
+          if (this.disposed) {
+            return;
+          }
+          const bitmap = new ImageBitmap(pixelMap);
+          pixelMap = undefined;
+          this.bitmaps.set(path, bitmap);
+        } finally {
+          pixelMap?.close();
+          source.release();
+        }
       } catch (error) {
         console.warn(`Unable to load local asset: ${path}`);
       }
@@ -30,6 +49,7 @@ export class GameAssets {
   }
 
   release(): void {
+    this.disposed = true;
     for (const bitmap of this.bitmaps.values()) {
       bitmap.close();
     }

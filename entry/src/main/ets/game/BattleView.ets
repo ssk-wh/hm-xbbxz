@@ -58,6 +58,7 @@ export struct BattleView {
   private frameId: number = 0;
   private lastTimestamp: number = 0;
   private loopRunning: boolean = false;
+  private disposed: boolean = false;
 
   aboutToAppear(): void {
     const context = getContext(this) as common.Context;
@@ -69,12 +70,15 @@ export struct BattleView {
   }
 
   aboutToDisappear(): void {
+    this.disposed = true;
     this.loopRunning = false;
     if (this.frameId !== 0) {
       cancelAnimationFrame(this.frameId);
     }
     this.assets?.release();
-    this.audio.release();
+    this.audio.release().catch((error: BusinessError) => {
+      console.warn(`Unable to release audio: ${error.code}`);
+    });
   }
 
   private async loadResources(context: common.Context): Promise<void> {
@@ -89,7 +93,13 @@ export struct BattleView {
       paths.push(skill.asset);
     }
     await this.assets?.load(paths.filter((path) => path.length > 0));
+    if (this.disposed) {
+      return;
+    }
     await this.audio.initialize(context, SOUND_FILES);
+    if (this.disposed) {
+      return;
+    }
     this.audio.setEnabled(this.soundEnabled);
     this.renderer?.draw(this.engine);
   }
@@ -101,6 +111,9 @@ export struct BattleView {
         .height('100%')
         .backgroundColor('#101820')
         .onReady(() => {
+          if (this.disposed) {
+            return;
+          }
           if (this.renderer) {
             this.renderer.resize(this.canvasContext.width, this.canvasContext.height);
             this.renderer.draw(this.engine);
@@ -258,12 +271,11 @@ export struct BattleView {
   private buildSkillBar() {
     Row() {
       ForEach(this.skills, (skill: SkillDefinition) => {
-        const state = this.engine.skillStates.find((item) => item.definitionId === skill.id);
         Column() {
           Text(skill.name)
             .fontSize(15)
             .fontColor('#ffffff')
-          Text(state && state.cooldownRemaining > 0 ? `${Math.ceil(state.cooldownRemaining)}s` : '就绪')
+          Text(this.getSkillCooldown(skill.id) > 0 ? `${Math.ceil(this.getSkillCooldown(skill.id))}s` : '就绪')
             .fontSize(14)
             .fontColor('#9ee8ff')
         }
@@ -272,7 +284,7 @@ export struct BattleView {
         .margin({ right: 8 })
         .backgroundColor('#CC152420')
         .borderRadius(12)
-        .opacity(state && state.cooldownRemaining > 0 ? 0.45 : 1)
+        .opacity(this.getSkillCooldown(skill.id) > 0 ? 0.45 : 1)
         .onClick(() => {
           this.engine.castSkill(skill.id);
           this.syncUi();
@@ -391,7 +403,7 @@ export struct BattleView {
   }
 
   private startLoop(): void {
-    if (this.loopRunning) {
+    if (this.loopRunning || this.disposed) {
       return;
     }
     this.loopRunning = true;
@@ -410,6 +422,11 @@ export struct BattleView {
     this.renderer?.draw(this.engine);
     this.syncUi();
     this.frameId = requestAnimationFrame((nextTimestamp: number) => this.onFrame(nextTimestamp));
+  }
+
+  private getSkillCooldown(skillId: string): number {
+    const state = this.engine.skillStates.find((item) => item.definitionId === skillId);
+    return state ? state.cooldownRemaining : 0;
   }
 
   private syncUi(): void {
@@ -470,6 +487,8 @@ export struct BattleView {
     const profile = store.load();
     const stars = this.lives >= this.level.startLives ? 3 : this.lives > 0 ? 2 : 1;
     profile.recordVictory(this.level.id, stars, this.lives, this.gold);
-    store.save(profile);
+    store.save(profile).catch((error: BusinessError) => {
+      console.warn(`Unable to save battle result: ${error.code}`);
+    });
   }
 }

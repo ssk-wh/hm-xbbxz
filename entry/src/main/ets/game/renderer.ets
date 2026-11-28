@@ -5,16 +5,18 @@ import { Enemy, Point, Tower, TowerDefinition, VisualEffect } from './model';
 const TAU = Math.PI * 2;
 
 export class BattleRenderer {
+  private readonly context: CanvasRenderingContext2D;
+  private readonly assets: GameAssets;
   private viewportWidth: number = 0;
   private viewportHeight: number = 0;
   private scale: number = 1;
   private offsetX: number = 0;
   private offsetY: number = 0;
 
-  constructor(
-    private readonly context: CanvasRenderingContext2D,
-    private readonly assets: GameAssets,
-  ) {}
+  constructor(context: CanvasRenderingContext2D, assets: GameAssets) {
+    this.context = context;
+    this.assets = assets;
+  }
 
   resize(width: number, height: number): void {
     this.viewportWidth = width;

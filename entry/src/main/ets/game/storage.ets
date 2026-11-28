@@ -23,14 +23,14 @@ export class ProfileStore {
     return profile;
   }
 
-  save(profile: PlayerProfile): void {
+  async save(profile: PlayerProfile): Promise<void> {
     this.store.putSync('unlockedLevel', profile.unlockedLevel);
     this.store.putSync('selectedHero', profile.selectedHero);
     this.store.putSync('soundEnabled', profile.soundEnabled);
     this.store.putSync('musicEnabled', profile.musicEnabled);
     this.store.putSync('completedLevels', profile.completedLevels.join(','));
     this.store.putSync('records', profile.records.map((record) => this.encodeRecord(record)).join(';'));
-    this.store.flush();
+    await this.store.flush();
   }
 
   private readRecords(): LevelRecord[] {
