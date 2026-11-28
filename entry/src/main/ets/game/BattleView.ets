@@ -93,6 +93,7 @@ export struct BattleView {
       clearInterval(this.loopId);
       this.loopId = 0;
     }
+    this.renderer?.releaseTowerAnimations();
     this.assets?.release();
     this.audio.release().catch((error: BusinessError) => {
       console.warn(`Unable to release audio: ${error.code}`);
@@ -750,6 +751,12 @@ export struct BattleView {
       const deltaSeconds = (timestamp - this.lastTimestamp) / 1000;
       this.engine.update(deltaSeconds);
       this.renderer?.updateHeroAnimation(deltaSeconds, this.engine.phase, this.engine.speed);
+      this.renderer?.updateTowerAnimations(
+        deltaSeconds,
+        this.engine.phase,
+        this.engine.speed,
+        this.engine,
+      );
     }
     this.lastTimestamp = timestamp;
     this.renderer?.draw(this.engine);
@@ -818,6 +825,7 @@ export struct BattleView {
     this.dragging = false;
     this.lastTimestamp = 0;
     this.renderer?.resetHeroAnimation();
+    this.renderer?.resetTowerAnimations();
     this.syncUi();
     this.renderer?.draw(this.engine);
   }

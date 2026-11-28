@@ -52,6 +52,10 @@ export class BattleTowerAnimationClock {
     this.targeting = false;
   }
 
+  resetDirection(): void {
+    this.directionIndex = 0;
+  }
+
   setDirection(angle: number): void {
     const directions = this.manifest?.directions;
     if (!directions || directions.length === 0) {
@@ -75,7 +79,7 @@ export class BattleTowerAnimationClock {
 
   setTargeting(targeting: boolean): void {
     this.targeting = targeting;
-    if (this.state === 'prepare' && !targeting) {
+    if (!targeting && this.state !== 'idle') {
       this.play('idle');
       return;
     }

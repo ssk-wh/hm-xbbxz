@@ -1,14 +1,27 @@
 import { GameAssets } from './assets';
 import { BattleHeroAnimation } from './heroAnimation';
+import { BattleTowerAnimation } from './towerAnimation';
+import { BattleTowerAnimationClock } from './towerAnimationClock';
 import { GameEngine, isTeleportSegment } from './engine';
 import { BattlePhase, Enemy, Point, Tower, TowerDefinition, VisualEffect } from './model';
 
 const TAU = Math.PI * 2;
+const TOWER_GUNSIGHT_TURN_SPEED = 2.5 * Math.PI;
+
+interface TowerAnimationRuntime {
+  clock: BattleTowerAnimationClock;
+  animationReady: boolean;
+  attacking: boolean;
+  angle: number;
+  angleReady: boolean;
+}
 
 export class BattleRenderer {
   private readonly context: CanvasRenderingContext2D;
   private readonly assets: GameAssets;
   private readonly heroAnimation: BattleHeroAnimation;
+  private readonly towerAnimations: Map<string, BattleTowerAnimation> = new Map();
+  private readonly towerAnimationRuntimes: Map<Tower, TowerAnimationRuntime> = new Map();
   private viewportWidth: number = 0;
   private viewportHeight: number = 0;
   private scale: number = 1;
@@ -36,6 +49,103 @@ export class BattleRenderer {
 
   resetHeroAnimation(): void {
     this.heroAnimation.reset();
+  }
+
+  updateTowerAnimations(
+    deltaSeconds: number,
+    phase: BattlePhase,
+    speed: number,
+    engine: GameEngine,
+  ): void {
+    const active = phase === 'preparation' || phase === 'running';
+    const scaledDelta = deltaSeconds * (phase === 'running' ? speed : 1);
+    for (const tower of engine.towers) {
+      const definition = engine.towerDefinitions.find((item) => item.id === tower.definitionId);
+      if (!definition) {
+        continue;
+      }
+      const runtime = this.getTowerAnimationRuntime(tower, definition);
+      if (!active) {
+        continue;
+      }
+      const hasTarget = tower.targetId >= 0;
+      runtime.clock.setTargeting(hasTarget && definition.attackWarning === true);
+      if (definition.fixedTurret || !hasTarget) {
+        runtime.clock.resetDirection();
+        runtime.angleReady = false;
+      } else {
+        if (!runtime.angleReady) {
+          runtime.angle = tower.angle;
+          runtime.angleReady = true;
+        } else {
+          const difference = Math.atan2(
+            Math.sin(tower.angle - runtime.angle),
+            Math.cos(tower.angle - runtime.angle),
+          );
+          const maximumStep = TOWER_GUNSIGHT_TURN_SPEED * scaledDelta;
+          runtime.angle += Math.max(-maximumStep, Math.min(maximumStep, difference));
+        }
+        runtime.clock.setDirection(runtime.angle);
+      }
+      const attacking = tower.attackFlash > 0;
+      if (attacking && !runtime.attacking && definition.playsAttackAnimation !== false) {
+        runtime.clock.play('attack');
+      }
+      runtime.attacking = attacking;
+      runtime.clock.update(scaledDelta);
+    }
+    this.towerAnimationRuntimes.forEach((_runtime: TowerAnimationRuntime, tower: Tower) => {
+      if (!engine.towers.includes(tower)) {
+        this.towerAnimationRuntimes.delete(tower);
+      }
+    });
+  }
+
+  resetTowerAnimations(): void {
+    this.towerAnimationRuntimes.clear();
+  }
+
+  releaseTowerAnimations(): void {
+    this.towerAnimations.forEach((animation: BattleTowerAnimation) => animation.release());
+    this.towerAnimations.clear();
+    this.towerAnimationRuntimes.clear();
+  }
+
+  private getTowerAnimation(definition: TowerDefinition): BattleTowerAnimation | undefined {
+    if (definition.sourceId === undefined) {
+      return undefined;
+    }
+    const towerId = `tower_${definition.sourceId}`;
+    let animation = this.towerAnimations.get(towerId);
+    if (!animation) {
+      animation = new BattleTowerAnimation(this.assets);
+      this.towerAnimations.set(towerId, animation);
+      animation.load(towerId);
+    }
+    return animation;
+  }
+
+  private getTowerAnimationRuntime(
+    tower: Tower,
+    definition: TowerDefinition,
+  ): TowerAnimationRuntime {
+    let runtime = this.towerAnimationRuntimes.get(tower);
+    if (!runtime) {
+      runtime = {
+        clock: new BattleTowerAnimationClock(),
+        animationReady: false,
+        attacking: false,
+        angle: 0,
+        angleReady: false,
+      };
+      this.towerAnimationRuntimes.set(tower, runtime);
+    }
+    const animation = this.getTowerAnimation(definition);
+    if (animation?.ready && !runtime.animationReady) {
+      runtime.clock.setManifest(animation.animationManifest);
+      runtime.animationReady = true;
+    }
+    return runtime;
   }
 
   resize(width: number, height: number): void {
@@ -218,7 +328,7 @@ export class BattleRenderer {
       if (!slot || !definition) {
         continue;
       }
-      this.drawTower(tower, slot.x, slot.y, definition.asset, definition.id);
+      this.drawTower(tower, slot.x, slot.y, definition);
       this.context.fillStyle = '#ffffff';
       this.context.font = 'bold 17px sans-serif';
       this.context.textAlign = 'center';
@@ -227,8 +337,13 @@ export class BattleRenderer {
     }
   }
 
-  private drawTower(tower: Tower, x: number, y: number, asset: string, definitionId: string): void {
-    const bitmap = this.assets.get(asset);
+  private drawTower(tower: Tower, x: number, y: number, definition: TowerDefinition): void {
+    const runtime = this.getTowerAnimationRuntime(tower, definition);
+    const animation = this.getTowerAnimation(definition);
+    if (runtime.animationReady && animation?.draw(this.context, runtime.clock, x, y, this.scale)) {
+      return;
+    }
+    const bitmap = this.assets.get(definition.asset);
     if (bitmap) {
       const size = 62 + (tower.level - 1) * 3;
       this.context.drawImage(bitmap, x - size / 2, y - size / 2, size, size);
@@ -237,7 +352,7 @@ export class BattleRenderer {
     this.context.save();
     this.context.translate(x, y);
     this.context.rotate(tower.angle);
-    const color = this.colorFor(definitionId);
+    const color = this.colorFor(definition.id);
     this.context.fillStyle = '#20302c';
     this.context.fillRect(-6, -7, 47 + tower.attackFlash * 90, 14);
     this.context.fillStyle = color;
@@ -260,7 +375,7 @@ export class BattleRenderer {
     }
     this.context.save();
     this.context.globalAlpha = 0.78;
-    this.drawTower(tower, engine.dragX, engine.dragY, definition.asset, definition.id);
+    this.drawTower(tower, engine.dragX, engine.dragY, definition);
     this.context.restore();
     this.context.fillStyle = '#ffffff';
     this.context.font = 'bold 17px sans-serif';

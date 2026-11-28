@@ -58,6 +58,8 @@ test('battle tower selects the nearest direction across the angle wrap', () => {
   assert.equal(clock.currentFrame?.atlas, `${Math.PI * 1.5}.png`);
   clock.setDirection(Math.PI + 0.1);
   assert.equal(clock.currentDirectionIndex, 2);
+  clock.resetDirection();
+  assert.equal(clock.currentDirectionIndex, 0);
 });
 
 test('attack warning loops while a target remains in range', () => {
@@ -88,6 +90,9 @@ test('leaving warning returns to idle and ordinary attack also returns to idle',
   const clock = new BattleTowerAnimationClock();
   clock.setManifest(manifest());
   clock.setTargeting(true);
+  clock.setTargeting(false);
+  assert.equal(clock.currentState, 'idle');
+  clock.play('attack');
   clock.setTargeting(false);
   assert.equal(clock.currentState, 'idle');
   clock.play('attack');
