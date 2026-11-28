@@ -326,7 +326,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
   {
     id: 2,
     name: '海岛',
-    backgroundAsset: 'game_assets/maps/island1_preview.png',
+    backgroundAsset: 'game_assets/maps/map02_island2.png',
     path: [
       { x: 469.9, y: 108.5 }, { x: 526.7, y: 143.2 }, { x: 583.6, y: 178.0 },
       { x: 612.0, y: 195.4 }, { x: 555.1, y: 230.2 }, { x: 498.3, y: 195.4 },
@@ -353,7 +353,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
   {
     id: 4,
     name: '森林',
-    backgroundAsset: 'game_assets/maps/forest2_preview.png',
+    backgroundAsset: 'game_assets/maps/map04_forest3.png',
     path: [
       { x: 455.1, y: 78.3 }, { x: 511.9, y: 113.1 }, { x: 568.8, y: 147.8 },
       { x: 639.8, y: 191.3 }, { x: 583.0, y: 234.7 }, { x: 469.3, y: 165.2 },
@@ -378,7 +378,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
   {
     id: 6,
     name: '荒野',
-    backgroundAsset: 'game_assets/maps/desert2_preview.png',
+    backgroundAsset: 'game_assets/maps/map06_desert3.png',
     path: [
       { x: 423.3, y: 68.9 }, { x: 508.6, y: 121.0 }, { x: 565.4, y: 86.2 },
       { x: 622.2, y: 121.0 }, { x: 611.1, y: 127.8 }, { x: 591.1, y: 153.9 },
@@ -405,7 +405,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
   {
     id: 7,
     name: '雪地',
-    backgroundAsset: 'game_assets/maps/forest2_preview.png',
+    backgroundAsset: 'game_assets/maps/map07_slowfield.png',
     path: [
       { x: 456.5, y: 98.4 }, { x: 541.8, y: 150.5 }, { x: 558.1, y: 160.6 },
       { x: 584.0, y: 189.1 }, { x: 627.0, y: 215.4 }, { x: 570.2, y: 250.2 },
@@ -432,7 +432,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
   {
     id: 8,
     name: '雪地',
-    backgroundAsset: 'game_assets/maps/forest2_preview.png',
+    backgroundAsset: 'game_assets/maps/map08_slowfield2.png',
     path: [
       { x: 408.7, y: 52.1 }, { x: 493.2, y: 107.4 }, { x: 521.6, y: 124.7 },
       { x: 407.9, y: 194.3 }, { x: 464.8, y: 229.0 }, { x: 592.6, y: 150.8 },
@@ -457,7 +457,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
   {
     id: 9,
     name: '火山',
-    backgroundAsset: 'game_assets/maps/desert2_preview.png',
+    backgroundAsset: 'game_assets/maps/map09_volcano.png',
     path: [
       { x: 423.9, y: 65.9 }, { x: 487.8, y: 108.4 }, { x: 509.1, y: 125.0 },
       { x: 565.9, y: 90.3 }, { x: 565.9, y: 90.3 }, { x: 588.6, y: 107.4 },
@@ -487,7 +487,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
   {
     id: 10,
     name: '火山',
-    backgroundAsset: 'game_assets/maps/desert2_preview.png',
+    backgroundAsset: 'game_assets/maps/map10_volcano2.png',
     path: [
       { x: 429.0, y: 84.1 }, { x: 447.9, y: 95.7 }, { x: 464.1, y: 110.8 },
       { x: 542.3, y: 158.6 }, { x: 485.5, y: 193.4 }, { x: 428.7, y: 156.2 },
@@ -519,7 +519,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
   {
     id: 11,
     name: '火山基地',
-    backgroundAsset: 'game_assets/maps/desert2_preview.png',
+    backgroundAsset: 'game_assets/maps/map11_base.png',
     path: [
       { x: 337.9, y: 120.9 }, { x: 357.2, y: 132.7 }, { x: 367.7, y: 143.0 },
       { x: 390.4, y: 156.9 }, { x: 400.8, y: 166.9 }, { x: 448.9, y: 196.3 },

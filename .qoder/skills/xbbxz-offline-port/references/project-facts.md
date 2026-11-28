@@ -23,6 +23,7 @@
 - 旧 OBB 地图数据：`.tmp\obb\assets\bundle\res_map.1558643918` 与 `scene_*. *` bundle；按真实 MapData 结构解析，不用固定偏移 64。
 - 已接入 rawfile 资源位于 `entry/src/main/resources/rawfile/game_assets/`；动态 `$rawfile` 路径已通过 CI。
 - 24 个英雄战斗立绘位于 `game_assets/heroes/hero_<sourceId>.png`，来自新版 APK 原生 `IconBig`/大幅预览 Sprite；狗 11/12 按 `Model/IconBig` 身份纠正。当前是固定姿态原版立绘，不是 Spine 动画。
+- 12 张原版地图背景位于 `game_assets/maps/`，由新版 APK `scene_old.450580014` 的原生场景网格、材质、纹理和正交相机静态渲染为 960×540 RGBA；1–11 按 `prop_map` 映射到 16 章，12 为春节场景资源。现有 1/3/5 与旧提取结果逐像素一致；静态光照为近似值，未包含运行时粒子、水效和动态动画。
 - 本地 WAV 已替换旧占位 OGG；当前战斗音效映射仍为近似匹配。
 - SLua `SETLIST` 的 `B` 是 50 项块号、`C` 是数量；提取器不能按标准 Lua 5.1 的字段顺序解释。
 
@@ -53,7 +54,7 @@
 
 ## 尚未完成
 
-- 12 张地图的精确背景 PNG。
+- 地图运行时粒子、水效、动态光照与春节活动场景。
 - 1800 关平衡模拟与鸿蒙实机视觉验证。
 
 ## CI

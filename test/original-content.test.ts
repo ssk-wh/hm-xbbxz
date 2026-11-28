@@ -200,14 +200,36 @@ test('uses recovered original map geometry and backgrounds', () => {
   const island = levels[0];
   const forest = levels[50];
   const desert = levels[125];
+  const mapBackgrounds = [
+    'game_assets/maps/island1_preview.png',
+    'game_assets/maps/map02_island2.png',
+    'game_assets/maps/forest2_preview.png',
+    'game_assets/maps/map04_forest3.png',
+    'game_assets/maps/desert2_preview.png',
+    'game_assets/maps/map06_desert3.png',
+    'game_assets/maps/map07_slowfield.png',
+    'game_assets/maps/map08_slowfield2.png',
+    'game_assets/maps/map09_volcano.png',
+    'game_assets/maps/map10_volcano2.png',
+    'game_assets/maps/map11_base.png',
+    'game_assets/maps/map12_chunjie.png',
+  ];
+  assert.equal(new Set(mapBackgrounds).size, 12);
+  assert.ok(mapBackgrounds.every((asset) => existsSync(`entry/src/main/resources/rawfile/${asset}`)));
   assert.deepEqual(island.path[0], { x: 445.9, y: 114.5 });
   assert.deepEqual(island.slots[0], { id: 'a', x: 430.1, y: 237.5 });
   assert.deepEqual(forest.slots[0], { id: 'a', x: 490.6, y: 290.6 });
   assert.equal(desert.branchPath?.length, 13);
   assert.equal(desert.airPath?.length, 4);
-  assert.equal(island.backgroundAsset, 'game_assets/maps/island1_preview.png');
-  assert.equal(forest.backgroundAsset, 'game_assets/maps/forest2_preview.png');
-  assert.equal(desert.backgroundAsset, 'game_assets/maps/desert2_preview.png');
+  assert.equal(island.backgroundAsset, mapBackgrounds[0]);
+  assert.equal(forest.backgroundAsset, mapBackgrounds[2]);
+  assert.equal(desert.backgroundAsset, mapBackgrounds[4]);
+  assert.equal(levels[425].backgroundAsset, mapBackgrounds[1]);
+  assert.equal(levels[550].backgroundAsset, mapBackgrounds[3]);
+  assert.equal(levels[675].backgroundAsset, mapBackgrounds[5]);
+  assert.equal(levels[800].backgroundAsset, mapBackgrounds[7]);
+  assert.equal(levels[925].backgroundAsset, mapBackgrounds[9]);
+  assert.equal(levels[1675].backgroundAsset, mapBackgrounds[10]);
   assert.ok(levels.every((level) => level.backgroundAsset.length === 0 ||
     existsSync(`entry/src/main/resources/rawfile/${level.backgroundAsset}`)));
   assert.equal(enemyDefinitions.find((enemy) => enemy.id === 'enemy_2')?.lineType, 1);
