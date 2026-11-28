@@ -1,5 +1,5 @@
 import { GameAssets } from './assets';
-import { GameEngine } from './engine';
+import { GameEngine, isTeleportSegment } from './engine';
 import { Enemy, Point, Tower, TowerDefinition, VisualEffect } from './model';
 
 const TAU = Math.PI * 2;
@@ -87,7 +87,13 @@ export class BattleRenderer {
     this.context.beginPath();
     this.context.moveTo(path[0].x, path[0].y);
     for (let index = 1; index < path.length; index++) {
-      this.context.lineTo(path[index].x, path[index].y);
+      const previous = path[index - 1];
+      const current = path[index];
+      if (isTeleportSegment(previous, current)) {
+        this.context.moveTo(current.x, current.y);
+      } else {
+        this.context.lineTo(current.x, current.y);
+      }
     }
     this.context.lineCap = 'round';
     this.context.lineJoin = 'round';

@@ -185,6 +185,33 @@ test('spawns land air and branch enemies on their original routes', () => {
   ]);
 });
 
+test('teleports across original viewport-exit markers without travel time', () => {
+  const teleportLevel: LevelDefinition = {
+    ...level,
+    path: [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 1500, y: 0 },
+      { x: 200, y: 300 },
+      { x: 200, y: 600 },
+    ],
+    waves: [{
+      ...level.waves[0],
+      groups: [{ enemyId: 'grunt', count: 1, startTime: 0, interval: 1 }],
+    }],
+  };
+  const engine = new GameEngine(teleportLevel, [], [enemy], []);
+  engine.startWave();
+  advance(engine, 1.05);
+  assert.equal(engine.enemies.length, 1);
+  assert.equal(engine.enemies[0].x, 200);
+  assert.ok(Math.abs(engine.enemies[0].y - 305) < 0.000001);
+  assert.equal(engine.enemies[0].angle, Math.PI / 2);
+  advance(engine, 2.95);
+  assert.equal(engine.phase, 'victory');
+  assert.equal(engine.lives, 9);
+});
+
 test('area skills center on the first enemy and use maximum health ratios', () => {
   const areaSkill: SkillDefinition = { ...strike, radius: 80, value: 10 };
   const bossSkill: SkillDefinition = {

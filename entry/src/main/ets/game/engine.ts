@@ -31,6 +31,7 @@ interface PathSegment {
   end: Point;
   length: number;
   startDistance: number;
+  teleport: boolean;
 }
 
 interface PathRoute {
@@ -40,6 +41,12 @@ interface PathRoute {
 }
 
 const PHYSICAL_ARMOR_FACTOR = 100;
+// Original viewport-exit markers project beyond 1000 units; normal recovered segments stay below 250.
+const TELEPORT_SEGMENT_LENGTH = 1000;
+
+export function isTeleportSegment(start: Point, end: Point): boolean {
+  return Math.hypot(end.x - start.x, end.y - start.y) > TELEPORT_SEGMENT_LENGTH;
+}
 
 export class GameEngine {
   readonly level: LevelDefinition;
@@ -119,7 +126,7 @@ export class GameEngine {
         const start = path[index];
         const end = path[index + 1];
         const length = Math.hypot(end.x - start.x, end.y - start.y);
-        segments.push({ start, end, length, startDistance: total });
+        segments.push({ start, end, length, startDistance: total, teleport: isTeleportSegment(start, end) });
         total += length;
       }
       this.routes.push({
@@ -528,6 +535,12 @@ export class GameEngine {
           break;
         }
         const segmentEnd = segment.startDistance + segment.length;
+        if (segment.teleport) {
+          enemy.progress = segmentEnd;
+          enemy.x = segment.end.x;
+          enemy.y = segment.end.y;
+          continue;
+        }
         const available = segmentEnd - enemy.progress;
         const travel = Math.min(available, remainingDistance);
         enemy.progress += travel;

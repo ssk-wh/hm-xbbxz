@@ -20,7 +20,7 @@
 - ArkTS 工程使用 Stage Model、API 12；避免构造器参数属性、Map 直接解构和无类型的 `ForEach` 回调。
 - 存档使用 `@kit.ArkData` preferences，资源使用 `resourceManager`，音频使用本地 AudioKit/MediaKit；不得加入联网权限或网络请求。
 - `entry/src/main/ets/game/originalData.ts` 是从已验证配置生成的，不手工改数据；修改生成器后重新生成并核对差异。
-- 地图几何在 `entry/src/main/ets/game/content.ts`，单位渲染在 `renderer.ets`，交互与布局在 `BattleView.ets`。
+- 地图几何在 `entry/src/main/ets/game/content.ts`，单位渲染在 `renderer.ets`，交互与布局在 `BattleView.ets`。雪地地图的 `(-200,1,-200)` / `(300,1,300)` 原始点是视口外传送标记，投影坐标不能“修正”；引擎对投影后超过 1000 单位的相邻路段做零耗时传送。
 - 新增玩法必须同时补充 `test/*.test.ts` 回归测试。
 
 ## 验证与构建
