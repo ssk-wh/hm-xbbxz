@@ -1,6 +1,7 @@
 # Local analysis and scratch output
 .tmp*/
-.qoder/
+.qoder/*
+!.qoder/skills/
 
 # HarmonyOS / Hvigor
 .hvigor/
