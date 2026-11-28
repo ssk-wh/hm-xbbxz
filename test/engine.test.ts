@@ -48,6 +48,45 @@ test('builds, attacks, rewards and completes a wave', () => {
   assert.equal(engine.skillEnergy, 100);
 });
 
+test('delays projectiles to the original millisecond timer without extending attack cooldown', () => {
+  const delayedTower: TowerDefinition = { ...tower, range: 500, attackDelay: 0.2009, attackInterval: 0.3 };
+  const stationary: EnemyDefinition = { ...enemy, hp: 10000, speed: 0 };
+  const delayedLevel: LevelDefinition = {
+    ...level,
+    waves: [{
+      ...level.waves[0],
+      groups: [{ enemyId: 'grunt', count: 1, startTime: 0, interval: 1 }],
+    }],
+  };
+  const events: BattleEvent[] = [];
+  const engine = new GameEngine(delayedLevel, [delayedTower], [stationary], [],
+    (event) => events.push(event));
+  engine.selectBuild('archer');
+  engine.tapSlot('a');
+  engine.startWave();
+
+  engine.update(0.05);
+  assert.equal(events.filter((event) => event.kind === 'shoot').length, 1);
+  assert.equal(engine.projectiles.length, 0);
+  assert.ok(engine.towers[0].attackFlash > 0);
+
+  for (let index = 0; index < 4; index++) {
+    engine.update(0.05);
+  }
+  assert.equal(engine.projectiles.length, 1);
+  assert.equal(events.filter((event) => event.kind === 'shoot').length, 1);
+
+  for (let index = 0; index < 3; index++) {
+    engine.update(0.05);
+    if (events.filter((event) => event.kind === 'shoot').length === 2) {
+      break;
+    }
+  }
+  assert.equal(events.filter((event) => event.kind === 'shoot').length, 2);
+  assert.equal(engine.projectiles.length, 1);
+  assert.equal(engine.towers[0].cooldown, 0.3);
+});
+
 test('merges and sells a tower with the original fixed refund', () => {
   const engine = createEngine();
   engine.selectBuild('archer');

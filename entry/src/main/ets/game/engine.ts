@@ -31,6 +31,11 @@ interface PendingSpawn {
   enemyId: string;
 }
 
+interface PendingProjectile {
+  remaining: number;
+  projectile: Projectile;
+}
+
 interface PathSegment {
   start: Point;
   end: Point;
@@ -103,6 +108,7 @@ export class GameEngine {
   private readonly enemyMap: Map<string, EnemyDefinition> = new Map();
   heroDefinition: HeroDefinition | undefined;
   private pendingSpawns: PendingSpawn[] = [];
+  private pendingProjectiles: PendingProjectile[] = [];
   private spawnIndex: number = 0;
   private nextEnemyId: number = 1;
   private nextProjectileId: number = 1;
@@ -469,6 +475,7 @@ export class GameEngine {
 
     this.spawnDueEnemies();
     this.updateEnemies(dt);
+    this.updatePendingProjectiles(dt);
     this.updateTowers(dt);
     this.updateHero(dt);
     this.updateProjectiles(dt);
@@ -654,7 +661,12 @@ export class GameEngine {
         (effect) => effect.buffId === BUFF_POISON,
       )?.value ?? 0;
       projectile.attackEffects = definition.attackEffectsByLevel[tower.level - 1] ?? [];
-      this.projectiles.push(projectile);
+      const attackDelay = Math.floor((definition.attackDelay ?? 0) * 1000) / 1000;
+      if (attackDelay > 0) {
+        this.pendingProjectiles.push({ remaining: attackDelay, projectile });
+      } else {
+        this.projectiles.push(projectile);
+      }
       tower.cooldown = definition.attackInterval;
       tower.attackFlash = 0.12;
       this.emit('shoot', slot.x, slot.y, tower.level, definition.id);
@@ -751,6 +763,19 @@ export class GameEngine {
       range += definition.rangeGrowth[index] ?? 0;
     }
     return range;
+  }
+
+  private updatePendingProjectiles(dt: number): void {
+    const stillPending: PendingProjectile[] = [];
+    for (const pending of this.pendingProjectiles) {
+      pending.remaining = Math.max(0, pending.remaining - dt);
+      if (pending.remaining > 1e-9) {
+        stillPending.push(pending);
+      } else {
+        this.projectiles.push(pending.projectile);
+      }
+    }
+    this.pendingProjectiles = stillPending;
   }
 
   private updateProjectiles(dt: number): void {
