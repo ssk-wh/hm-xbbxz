@@ -77,6 +77,9 @@ export class BattleRenderer {
   }
 
   private drawPath(engine: GameEngine): void {
+    if (engine.level.backgroundAsset.length > 0) {
+      return;
+    }
     const path = engine.level.path;
     if (path.length < 2) {
       return;
@@ -201,7 +204,7 @@ export class BattleRenderer {
   private drawTower(tower: Tower, x: number, y: number, asset: string, definitionId: string): void {
     const bitmap = this.assets.get(asset);
     if (bitmap) {
-      const size = 92 + (tower.level - 1) * 7;
+      const size = 62 + (tower.level - 1) * 3;
       this.context.drawImage(bitmap, x - size / 2, y - size / 2, size, size);
       return;
     }
@@ -248,7 +251,7 @@ export class BattleRenderer {
     }
     const bitmap = this.assets.get(definition.asset);
     if (bitmap) {
-      this.context.drawImage(bitmap, start.x - 48, start.y - 48, 96, 96);
+      this.context.drawImage(bitmap, start.x - 36, start.y - 36, 72, 72);
     } else {
       this.drawCircle(start.x, start.y, 30, '#ffe083');
       this.drawCircle(start.x, start.y, 15, '#4a3827');
@@ -289,7 +292,7 @@ export class BattleRenderer {
   private drawEnemy(enemy: Enemy, asset: string, scale: number, definitionId: string): void {
     const bitmap = this.assets.get(asset);
     if (bitmap) {
-      const size = 64 * scale;
+      const size = 46 * scale;
       this.context.drawImage(bitmap, enemy.x - size / 2, enemy.y - size / 2, size, size);
       return;
     }

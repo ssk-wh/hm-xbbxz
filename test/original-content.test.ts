@@ -40,6 +40,23 @@ test('ships the verified sixteen chapters and original roster', () => {
   assert.ok(skills.every((skill) => existsSync(`entry/src/main/resources/rawfile/${skill.asset}`)));
 });
 
+test('uses recovered original map geometry and backgrounds', () => {
+  const island = levels[0];
+  const forest = levels[50];
+  const desert = levels[125];
+  assert.deepEqual(island.path[0], { x: 445.9, y: 114.5 });
+  assert.deepEqual(island.slots[0], { id: 'a', x: 430.1, y: 237.5 });
+  assert.deepEqual(forest.slots[0], { id: 'a', x: 490.6, y: 290.6 });
+  assert.equal(desert.branchPath?.length, 13);
+  assert.equal(desert.airPath?.length, 4);
+  assert.equal(island.backgroundAsset, 'game_assets/maps/island1_preview.png');
+  assert.equal(forest.backgroundAsset, 'game_assets/maps/forest2_preview.png');
+  assert.equal(desert.backgroundAsset, 'game_assets/maps/desert2_preview.png');
+  assert.ok(levels.every((level) => existsSync(`entry/src/main/resources/rawfile/${level.backgroundAsset}`)));
+  assert.equal(enemyDefinitions.find((enemy) => enemy.id === 'enemy_2')?.lineType, 1);
+  assert.equal(enemyDefinitions.find((enemy) => enemy.id === 'enemy_20')?.lineType, 2);
+});
+
 test('merges identical same-level towers without charging gold', () => {
   const engine = new GameEngine(twoSlotLevel(), towerDefinitions, enemyDefinitions, skills);
   engine.selectBuild('tower_1');

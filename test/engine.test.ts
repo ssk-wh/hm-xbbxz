@@ -137,6 +137,34 @@ test('splash damage can defeat a clustered group with one impact', () => {
   assert.equal(events.filter((event) => event.kind === 'shoot').length, 1);
 });
 
+test('spawns land air and branch enemies on their original routes', () => {
+  const land: EnemyDefinition = { ...enemy, speed: 0 };
+  const air: EnemyDefinition = { ...enemy, id: 'air', flying: true, lineType: 1, speed: 0 };
+  const branch: EnemyDefinition = { ...enemy, id: 'branch', lineType: 2, speed: 0 };
+  const routeLevel: LevelDefinition = {
+    ...level,
+    path: [{ x: 0, y: 0 }, { x: 100, y: 0 }],
+    airPath: [{ x: 0, y: 100 }, { x: 100, y: 100 }],
+    branchPath: [{ x: 0, y: 200 }, { x: 100, y: 200 }],
+    waves: [{
+      ...level.waves[0],
+      groups: [
+        { enemyId: 'grunt', count: 1, startTime: 0, interval: 1 },
+        { enemyId: 'air', count: 1, startTime: 0, interval: 1 },
+        { enemyId: 'branch', count: 1, startTime: 0, interval: 1 },
+      ],
+    }],
+  };
+  const engine = new GameEngine(routeLevel, [], [land, air, branch], []);
+  engine.startWave();
+  engine.update(0.05);
+  assert.deepEqual(engine.enemies.map((item) => [item.definitionId, item.x, item.y]), [
+    ['grunt', 0, 0],
+    ['air', 0, 100],
+    ['branch', 0, 200],
+  ]);
+});
+
 test('multiple waves return to preparation before the final victory', () => {
   const twoWaveLevel: LevelDefinition = {
     ...level,

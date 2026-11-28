@@ -123,6 +123,7 @@ function createEnemyDefinitions(): EnemyDefinition[] {
       armor: enemy.type === 1 ? 35 : enemy.id === 4 || enemy.id === 12 ? 25 : 5,
       magicResist: enemy.type === 1 ? 25 : 0,
       flying: enemy.flying,
+      lineType: enemy.lineType,
       leakDamage: enemy.id === 14 ? 5 : boss ? 2 : 1,
       asset: ENEMY_ASSETS[enemy.model]
         ? `game_assets/enemies/${ENEMY_ASSETS[enemy.model]}`
@@ -178,99 +179,102 @@ interface ChapterLayout {
   name: string;
   backgroundAsset: string;
   path: Point[];
+  airPath: Point[];
+  branchPath: Point[];
   pathWidth: number;
   slots: SlotDefinition[];
   startLives: number;
 }
 
-const BASE_CHAPTER_LAYOUTS: ChapterLayout[] = [
+function createSlots(points: Point[]): SlotDefinition[] {
+  return points.map((point, index) => ({
+    id: String.fromCharCode(97 + index),
+    x: point.x,
+    y: point.y,
+  }));
+}
+
+const MAP_LAYOUTS: ChapterLayout[] = [
   {
     id: 1,
     name: '海岛',
-    backgroundAsset: '',
+    backgroundAsset: 'game_assets/maps/island1_preview.png',
     path: [
-      { x: -30, y: 300 },
-      { x: 280, y: 300 },
-      { x: 280, y: 130 },
-      { x: 650, y: 130 },
-      { x: 650, y: 470 },
-      { x: 1030, y: 470 },
+      { x: 445.9, y: 114.5 }, { x: 515.3, y: 159.7 }, { x: 401.7, y: 229.2 },
+      { x: 373.3, y: 245.4 }, { x: 430.1, y: 287.1 }, { x: 466.5, y: 260.8 },
+      { x: 515.3, y: 228.4 }, { x: 572.1, y: 263.6 }, { x: 533.8, y: 288.8 },
+      { x: 508.0, y: 316.5 }, { x: 458.5, y: 346.4 }, { x: 515.3, y: 380.9 },
+      { x: 572.1, y: 347.0 }, { x: 600.5, y: 364.4 },
     ],
-    pathWidth: 68,
-    slots: [
-      { id: 'a', x: 150, y: 210 },
-      { id: 'b', x: 410, y: 220 },
-      { id: 'c', x: 510, y: 380 },
-      { id: 'd', x: 760, y: 360 },
-      { id: 'e', x: 850, y: 500 },
-      { id: 'f', x: 180, y: 400 },
-      { id: 'g', x: 560, y: 245 },
-      { id: 'h', x: 820, y: 210 },
+    airPath: [
+      { x: 445.9, y: 91.8 }, { x: 515.3, y: 134.3 }, { x: 401.7, y: 203.8 },
+      { x: 600.5, y: 325.5 },
     ],
-    startLives: 10,
-  },
-  {
-    id: 2,
-    name: '森林',
-    backgroundAsset: '',
-    path: [
-      { x: -30, y: 100 },
-      { x: 200, y: 100 },
-      { x: 200, y: 500 },
-      { x: 480, y: 500 },
-      { x: 480, y: 180 },
-      { x: 760, y: 180 },
-      { x: 760, y: 460 },
-      { x: 1030, y: 460 },
-    ],
-    pathWidth: 64,
-    slots: [
-      { id: 'a', x: 320, y: 180 },
-      { id: 'b', x: 330, y: 390 },
-      { id: 'c', x: 580, y: 330 },
-      { id: 'd', x: 650, y: 90 },
-      { id: 'e', x: 870, y: 330 },
-      { id: 'f', x: 900, y: 520 },
-      { id: 'g', x: 120, y: 300 },
-      { id: 'h', x: 600, y: 470 },
-      { id: 'i', x: 650, y: 285 },
-      { id: 'j', x: 880, y: 170 },
-      { id: 'k', x: 370, y: 110 },
-      { id: 'l', x: 870, y: 555 },
-    ],
+    branchPath: [],
+    pathWidth: 42,
+    slots: createSlots([
+      { x: 430.1, y: 237.5 }, { x: 515.3, y: 257.4 }, { x: 515.3, y: 335.5 },
+      { x: 458.5, y: 159.6 }, { x: 486.9, y: 195.9 }, { x: 401.7, y: 183.4 },
+      { x: 458.5, y: 298.9 }, { x: 572.1, y: 362.3 },
+    ]),
     startLives: 10,
   },
   {
     id: 3,
-    name: '荒野',
-    backgroundAsset: '',
+    name: '森林',
+    backgroundAsset: 'game_assets/maps/forest2_preview.png',
     path: [
-      { x: -30, y: 480 },
-      { x: 180, y: 480 },
-      { x: 180, y: 120 },
-      { x: 420, y: 120 },
-      { x: 420, y: 480 },
-      { x: 660, y: 480 },
-      { x: 660, y: 120 },
-      { x: 840, y: 120 },
-      { x: 840, y: 480 },
-      { x: 1030, y: 480 },
+      { x: 362.8, y: 87.3 }, { x: 380.7, y: 97.4 }, { x: 397.0, y: 118.4 },
+      { x: 433.8, y: 140.9 }, { x: 519.0, y: 88.7 }, { x: 575.9, y: 123.5 },
+      { x: 548.6, y: 140.2 }, { x: 523.6, y: 169.3 }, { x: 377.0, y: 259.0 },
+      { x: 396.3, y: 270.8 }, { x: 405.8, y: 281.5 }, { x: 490.6, y: 333.4 },
+      { x: 547.4, y: 298.6 }, { x: 490.6, y: 263.9 }, { x: 511.4, y: 251.2 },
+      { x: 528.0, y: 231.6 }, { x: 547.4, y: 219.7 }, { x: 604.3, y: 254.5 },
     ],
-    pathWidth: 60,
-    slots: [
-      { id: 'a', x: 290, y: 220 },
-      { id: 'b', x: 300, y: 380 },
-      { id: 'c', x: 530, y: 220 },
-      { id: 'd', x: 540, y: 390 },
-      { id: 'e', x: 750, y: 220 },
-      { id: 'f', x: 750, y: 380 },
-      { id: 'g', x: 930, y: 360 },
-      { id: 'h', x: 90, y: 340 },
-      { id: 'i', x: 300, y: 90 },
-      { id: 'j', x: 530, y: 550 },
-      { id: 'k', x: 660, y: 285 },
-      { id: 'l', x: 930, y: 550 },
+    airPath: [
+      { x: 362.5, y: 65.1 }, { x: 490.3, y: 143.4 }, { x: 376.7, y: 212.9 },
+      { x: 433.5, y: 247.7 }, { x: 547.2, y: 178.1 }, { x: 604.0, y: 212.9 },
     ],
+    branchPath: [],
+    pathWidth: 38,
+    slots: createSlots([
+      { x: 490.6, y: 290.6 }, { x: 433.8, y: 254.1 }, { x: 547.4, y: 319.0 },
+      { x: 405.4, y: 192.6 }, { x: 547.4, y: 251.5 }, { x: 490.6, y: 211.6 },
+      { x: 547.4, y: 173.9 }, { x: 604.3, y: 214.7 }, { x: 519.0, y: 118.4 },
+      { x: 462.2, y: 158.2 }, { x: 405.4, y: 308.7 }, { x: 462.2, y: 340.5 },
+    ]),
+    startLives: 10,
+  },
+  {
+    id: 5,
+    name: '荒野',
+    backgroundAsset: 'game_assets/maps/desert2_preview.png',
+    path: [
+      { x: 379.3, y: 78.2 }, { x: 408.2, y: 101.1 }, { x: 456.2, y: 130.5 },
+      { x: 513.1, y: 95.7 }, { x: 626.7, y: 165.3 }, { x: 569.9, y: 200.0 },
+      { x: 541.5, y: 182.7 }, { x: 514.1, y: 199.4 }, { x: 502.9, y: 212.5 },
+      { x: 459.6, y: 235.2 }, { x: 448.8, y: 239.6 }, { x: 427.8, y: 252.4 },
+      { x: 456.2, y: 269.8 }, { x: 399.4, y: 304.5 }, { x: 513.1, y: 374.1 },
+      { x: 569.9, y: 339.3 }, { x: 626.7, y: 374.1 },
+    ],
+    airPath: [
+      { x: 379.3, y: 55.5 }, { x: 569.9, y: 172.1 }, { x: 456.2, y: 241.6 },
+      { x: 626.7, y: 345.9 },
+    ],
+    branchPath: [
+      { x: 379.3, y: 78.2 }, { x: 408.2, y: 101.1 }, { x: 456.2, y: 130.5 },
+      { x: 513.1, y: 95.7 }, { x: 626.7, y: 165.3 }, { x: 569.9, y: 200.0 },
+      { x: 598.3, y: 217.6 }, { x: 484.7, y: 287.2 }, { x: 456.2, y: 269.8 },
+      { x: 399.4, y: 304.5 }, { x: 513.1, y: 374.1 }, { x: 569.9, y: 339.3 },
+      { x: 626.7, y: 374.1 },
+    ],
+    pathWidth: 38,
+    slots: createSlots([
+      { x: 484.7, y: 241.8 }, { x: 541.5, y: 207.0 }, { x: 484.7, y: 175.1 },
+      { x: 427.8, y: 205.3 }, { x: 541.5, y: 276.0 }, { x: 598.3, y: 244.6 },
+      { x: 456.2, y: 296.7 }, { x: 513.1, y: 328.7 }, { x: 427.8, y: 348.9 },
+      { x: 569.9, y: 363.5 }, { x: 569.9, y: 157.7 }, { x: 513.1, y: 122.9 },
+    ]),
     startLives: 12,
   },
 ];
@@ -284,15 +288,18 @@ function createChapterLayouts(): ChapterLayout[] {
   return originalChapters.map((chapter) => {
     const map = originalMaps.find((item) => item.id === chapter.mapId);
     const mapId = map?.id ?? 1;
-    const templateIndex = mapId === 3 || mapId === 4
-      ? 1
-      : mapId === 5 || mapId === 6 || mapId === 9 || mapId === 10 || mapId === 11 ? 2 : 0;
-    const template = BASE_CHAPTER_LAYOUTS[templateIndex];
+    const template = MAP_LAYOUTS.find((item) => item.id === mapId) ?? MAP_LAYOUTS[
+      mapId === 3 || mapId === 4 || mapId === 7 || mapId === 8
+        ? 1
+        : mapId === 5 || mapId === 6 || mapId === 9 || mapId === 10 || mapId === 11 ? 2 : 0
+    ];
     return {
       id: chapter.id,
       name: CHAPTER_NAMES[chapter.id - 1] ?? `第${chapter.id}章`,
-      backgroundAsset: '',
+      backgroundAsset: template.backgroundAsset,
       path: template.path,
+      airPath: template.airPath,
+      branchPath: template.branchPath,
       pathWidth: template.pathWidth,
       slots: template.slots,
       startLives: chapter.id <= 3 ? template.startLives : 10,
@@ -339,6 +346,8 @@ function createLevelDefinitions(): LevelDefinition[] {
       height: 600,
       backgroundAsset: layout.backgroundAsset,
       path: layout.path,
+      airPath: layout.airPath,
+      branchPath: layout.branchPath,
       pathWidth: layout.pathWidth,
       slots: layout.slots.slice(0, source.fortNum),
       startGold: 0,

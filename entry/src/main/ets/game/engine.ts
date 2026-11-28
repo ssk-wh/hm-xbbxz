@@ -32,6 +32,12 @@ interface PathSegment {
   startDistance: number;
 }
 
+interface PathRoute {
+  segments: PathSegment[];
+  length: number;
+  start: Point;
+}
+
 const PHYSICAL_ARMOR_FACTOR = 100;
 
 export class GameEngine {
@@ -60,7 +66,7 @@ export class GameEngine {
   dragX: number = 0;
   dragY: number = 0;
 
-  private readonly segments: PathSegment[] = [];
+  private readonly routes: PathRoute[] = [];
   private readonly towerMap: Map<string, TowerDefinition> = new Map();
   private readonly enemyMap: Map<string, EnemyDefinition> = new Map();
   heroDefinition: HeroDefinition | undefined;
@@ -103,15 +109,24 @@ export class GameEngine {
       this.enemyMap.set(definition.id, definition);
     }
 
-    let total = 0;
-    for (let index = 0; index < level.path.length - 1; index++) {
-      const start = level.path[index];
-      const end = level.path[index + 1];
-      const length = Math.hypot(end.x - start.x, end.y - start.y);
-      this.segments.push({ start, end, length, startDistance: total });
-      total += length;
+    const paths: Point[][] = [level.path, level.airPath ?? [], level.branchPath ?? []];
+    for (const path of paths) {
+      const segments: PathSegment[] = [];
+      let total = 0;
+      for (let index = 0; index < path.length - 1; index++) {
+        const start = path[index];
+        const end = path[index + 1];
+        const length = Math.hypot(end.x - start.x, end.y - start.y);
+        segments.push({ start, end, length, startDistance: total });
+        total += length;
+      }
+      this.routes.push({
+        segments,
+        length: total,
+        start: path[0] ?? { x: 0, y: 0 },
+      });
     }
-    this.pathLength = total;
+    this.pathLength = this.routes[0].length;
   }
 
   get currentWaveNumber(): number {
@@ -472,14 +487,21 @@ export class GameEngine {
       const pending = this.pendingSpawns[this.spawnIndex];
       const definition = this.enemyMap.get(pending.enemyId);
       if (definition && this.level.path.length > 0) {
-        const enemy = new Enemy(this.nextEnemyId++, definition, this.level.path[0]);
+        let routeIndex = definition.lineType === 1 ? 1 : definition.lineType === 2 ? 2 : 0;
+        if (this.routes[routeIndex].length <= 0) {
+          routeIndex = 0;
+        }
+        const route = this.routes[routeIndex];
+        const enemy = new Enemy(this.nextEnemyId++, definition, route.start);
         const hpScale = this.level.enemyHpScale ?? 1;
         enemy.hp = Math.max(1, Math.round(enemy.hp * hpScale));
         enemy.maxHp = enemy.hp;
-        enemy.angle = this.segments.length > 0
+        enemy.routeIndex = routeIndex;
+        enemy.pathLength = route.length;
+        enemy.angle = route.segments.length > 0
           ? Math.atan2(
-            this.segments[0].end.y - this.segments[0].start.y,
-            this.segments[0].end.x - this.segments[0].start.x,
+            route.segments[0].end.y - route.segments[0].start.y,
+            route.segments[0].end.x - route.segments[0].start.x,
           )
           : 0;
         this.enemies.push(enemy);
@@ -513,14 +535,15 @@ export class GameEngine {
       }
 
       const definition = this.enemyMap.get(enemy.definitionId);
-      if (!definition) {
+      const route = this.routes[enemy.routeIndex];
+      if (!definition || !route) {
         continue;
       }
       let remainingDistance = definition.speed * enemy.slowRatio * dt;
-      while (remainingDistance > 0 && enemy.progress < this.pathLength) {
-        const segment = this.segments.find((item) => enemy.progress < item.startDistance + item.length);
+      while (remainingDistance > 0 && enemy.progress < enemy.pathLength) {
+        const segment = route.segments.find((item) => enemy.progress < item.startDistance + item.length);
         if (!segment) {
-          enemy.progress = this.pathLength;
+          enemy.progress = enemy.pathLength;
           break;
         }
         const segmentEnd = segment.startDistance + segment.length;
@@ -534,7 +557,7 @@ export class GameEngine {
         enemy.angle = Math.atan2(segment.end.y - segment.start.y, segment.end.x - segment.start.x);
       }
 
-      if (enemy.progress >= this.pathLength) {
+      if (enemy.progress >= enemy.pathLength) {
         enemy.alive = false;
         this.lives = Math.max(0, this.lives - definition.leakDamage);
         this.addEffect('leak', enemy.x, enemy.y, 38, 0.55, `-${definition.leakDamage}`);

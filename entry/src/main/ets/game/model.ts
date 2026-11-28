@@ -49,6 +49,7 @@ export interface EnemyDefinition {
   armor: number;
   magicResist: number;
   flying: boolean;
+  lineType?: number;
   leakDamage: number;
   asset: string;
   scale: number;
@@ -90,6 +91,8 @@ export interface LevelDefinition {
   height: number;
   backgroundAsset: string;
   path: Point[];
+  airPath?: Point[];
+  branchPath?: Point[];
   pathWidth: number;
   slots: SlotDefinition[];
   startGold: number;
@@ -127,6 +130,8 @@ export class Enemy {
   hp: number = 0;
   maxHp: number = 0;
   progress: number = 0;
+  routeIndex: number = 0;
+  pathLength: number = 0;
   x: number = 0;
   y: number = 0;
   angle: number = 0;
