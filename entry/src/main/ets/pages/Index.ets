@@ -88,19 +88,24 @@ struct Index {
       .scrollBar(BarState.Off)
       .width('100%')
 
-      Row() {
-        ForEach(chapters, (chapter: ChapterSummary) => {
-          Button(`第${chapter.id}章 ${chapter.name}`)
-            .fontSize(14)
-            .margin({ right: 8 })
-            .backgroundColor(this.selectedChapter === chapter.id ? '#CC80602D' : '#CC152420')
-            .onClick(() => {
-              this.selectedChapter = chapter.id;
-            })
-        }, (chapter: ChapterSummary) => `${chapter.id}`)
+      Scroll() {
+        Row() {
+          ForEach(chapters, (chapter: ChapterSummary) => {
+            Button(`第${chapter.id}章 ${chapter.name}`)
+              .fontSize(14)
+              .margin({ right: 8 })
+              .backgroundColor(this.selectedChapter === chapter.id ? '#CC80602D' : '#CC152420')
+              .onClick(() => {
+                this.selectedChapter = chapter.id;
+              })
+          }, (chapter: ChapterSummary) => `${chapter.id}`)
+        }
+        .padding({ left: 20 })
       }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
       .width('100%')
-      .padding({ left: 20, right: 20, top: 12, bottom: 12 })
+      .margin({ top: 12, bottom: 12 })
 
       Scroll() {
         Column() {

@@ -289,9 +289,8 @@ export class BattleRenderer {
   private drawEnemy(enemy: Enemy, asset: string, scale: number, definitionId: string): void {
     const bitmap = this.assets.get(asset);
     if (bitmap) {
-      const width = bitmap.width * scale;
-      const height = bitmap.height * scale;
-      this.context.drawImage(bitmap, enemy.x - width / 2, enemy.y - height / 2, width, height);
+      const size = 64 * scale;
+      this.context.drawImage(bitmap, enemy.x - size / 2, enemy.y - size / 2, size, size);
       return;
     }
     this.context.save();

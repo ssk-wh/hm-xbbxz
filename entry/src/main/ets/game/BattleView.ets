@@ -18,18 +18,18 @@ import { ProfileStore } from './storage';
 import { BattleRenderer } from './renderer';
 
 const SOUND_FILES: Map<string, string> = new Map([
-  ['build', 'audio/build.ogg'],
-  ['merge', 'audio/upgrade.ogg'],
-  ['upgrade', 'audio/upgrade.ogg'],
-  ['sell', 'audio/sell.ogg'],
-  ['shoot', 'audio/shoot.ogg'],
-  ['hit', 'audio/hit.ogg'],
-  ['kill', 'audio/kill.ogg'],
-  ['leak', 'audio/leak.ogg'],
-  ['wave', 'audio/wave.ogg'],
-  ['skill', 'audio/skill.ogg'],
-  ['victory', 'audio/victory.ogg'],
-  ['defeat', 'audio/defeat.ogg'],
+  ['build', 'game_assets/audio/ui/tower_buy.wav'],
+  ['merge', 'game_assets/audio/ui/tower_upgrade.wav'],
+  ['upgrade', 'game_assets/audio/ui/tower_upgrade.wav'],
+  ['sell', 'game_assets/audio/ui/tech_unload.wav'],
+  ['shoot', 'game_assets/audio/ui/map_airplane.wav'],
+  ['hit', 'game_assets/audio/ui/tower_drag.wav'],
+  ['kill', 'game_assets/audio/ui/tech_disjointing.wav'],
+  ['leak', 'game_assets/audio/ui/level_boss.wav'],
+  ['wave', 'game_assets/audio/ui/level_normal.wav'],
+  ['skill', 'game_assets/audio/ui/skill_prepared.wav'],
+  ['victory', 'game_assets/audio/ui/level_pass.wav'],
+  ['defeat', 'game_assets/audio/ui/level_faild.wav'],
 ]);
 
 @Component

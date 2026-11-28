@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { chapters, enemyDefinitions, heroDefinitions, levels, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
 import { GameEngine } from '../entry/src/main/ets/game/engine';
@@ -32,6 +33,11 @@ test('ships the verified sixteen chapters and original roster', () => {
   assert.equal(towerDefinitions[0].maxLevel, 40);
   assert.equal(towerDefinitions[3].maxLevel, 20);
   assert.ok(towerDefinitions.every((tower) => tower.cost === 0 && tower.targetsFlying));
+  assert.ok(towerDefinitions.every((tower) => existsSync(`entry/src/main/resources/rawfile/${tower.asset}`)));
+  assert.equal(new Set(enemyDefinitions.map((enemy) => enemy.asset).filter((asset) => asset.length > 0)).size, 13);
+  assert.ok(enemyDefinitions.every((enemy) => enemy.asset.length === 0 ||
+    existsSync(`entry/src/main/resources/rawfile/${enemy.asset}`)));
+  assert.ok(skills.every((skill) => existsSync(`entry/src/main/resources/rawfile/${skill.asset}`)));
 });
 
 test('merges identical same-level towers without charging gold', () => {

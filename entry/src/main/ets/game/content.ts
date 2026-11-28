@@ -23,6 +23,28 @@ import {
 const ATTACK_FREQUENCY_WINDOW = 10;
 const ENEMY_SPEED_SCALE = 6;
 const SPAWN_INTERVAL = 0.65;
+const TOWER_ASSET_ROOT = 'game_assets/towers';
+const ENEMY_ASSETS: Record<string, string> = {
+  'enemy/tank': 'enemy_01_tank_preview.png',
+  'enemy/feiting': 'enemy_02_feiting_preview.png',
+  'enemy/shibing_small': 'enemy_03_soldier_preview.png',
+  'enemy/shibing_big': 'enemy_04_armored_soldier_preview.png',
+  'enemy/Motuoche': 'enemy_05_motorcycle_preview.png',
+  'enemy/feixingbing': 'enemy_06_flying_soldier_preview.png',
+  'enemy/zhishengji': 'enemy_07_helicopter_preview.png',
+  'enemy/feiji': 'enemy_08_aircraft_preview.png',
+  'enemy/car': 'enemy_09_transport_vehicle_preview.png',
+  'enemy/jixiegou': 'enemy_10_mechanical_dog_preview.png',
+  'enemy/bazhuayu': 'enemy_11_monitor_preview.png',
+  'enemy/xiongmao': 'enemy_12_panda_knight_preview.png',
+  'enemy/zhihuiguan': 'enemy_13_evil_doctor_preview.png',
+};
+const SKILL_ASSETS: Record<number, string> = {
+  100: 'game_assets/skills/skill_lightning_icon.png',
+  200: 'game_assets/skills/skill_nuclear_icon.png',
+  300: 'game_assets/skills/skill_frozen_icon.png',
+  400: 'game_assets/skills/skill_watergun_icon.png',
+};
 
 const BASE_ENEMY_HP: Record<number, number> = {
   1: 220,
@@ -80,7 +102,7 @@ function createTowerDefinitions(): TowerDefinition[] {
       upgradeCosts: [],
       damageGrowth,
       rangeGrowth,
-      asset: '',
+      asset: `${TOWER_ASSET_ROOT}/${card.model.split('/').pop()}_preview.png`,
       projectileAsset: '',
       sourceId: card.id,
       series: card.type,
@@ -102,7 +124,9 @@ function createEnemyDefinitions(): EnemyDefinition[] {
       magicResist: enemy.type === 1 ? 25 : 0,
       flying: enemy.flying,
       leakDamage: enemy.id === 14 ? 5 : boss ? 2 : 1,
-      asset: '',
+      asset: ENEMY_ASSETS[enemy.model]
+        ? `game_assets/enemies/${ENEMY_ASSETS[enemy.model]}`
+        : '',
       scale: Math.max(0.8, Math.min(1.8, enemy.radius * 0.45 + 0.5)),
       energy: enemy.energy,
       boss,
@@ -140,7 +164,7 @@ function createSkills(): SkillDefinition[] {
     value: 0,
     radius: skill.sourceId === 200 ? 220 : 0,
     duration: skill.sourceId === 300 ? 2 : 0,
-    asset: skill.icon,
+    asset: SKILL_ASSETS[skill.sourceId] ?? '',
     energyCost: 100,
     unlockLevel: skill.unlockLevel,
     damageRate: skill.damageRate / 10000,
