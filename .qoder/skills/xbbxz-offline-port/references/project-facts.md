@@ -24,6 +24,7 @@
 - 已接入 rawfile 资源位于 `entry/src/main/resources/rawfile/game_assets/`；动态 `$rawfile` 路径已通过 CI。
 - 24 个英雄战斗立绘位于 `game_assets/heroes/hero_<sourceId>.png`，来自新版 APK 原生 `IconBig`/大幅预览 Sprite；狗 11/12 按 `Model/IconBig` 身份纠正。当前是固定姿态原版立绘，不是 Spine 动画。
 - 英雄 UI Spine 与原版战斗 Model 是两套独立资源：`res_ui_element.2449596237` 含 24 套 `SkeletonGraphic`、Spine 3.8.93 JSON/atlas/PNG，仅用于界面；`res_hero/res_hero2` 各含 12 个 Unity 3D Humanoid 蒙皮 prefab、Avatar/BindPose/Animator/AOC，各 70 个 Clip、60 个 MuscleClip。战斗 Lua 通过 `Animator.Play` 直接使用 `idle`、`attack`、`fall`；`born` 属于英雄获得/升级 UI，不属于当前战斗状态映射。普通攻击是否触发 `attack` 仍需结合 Animator Controller/Clip 核实。UI Spine 不得冒充战斗 Model。
+- 英雄 `awake` 对 `BulletType=2`（`BTYPE_MACHINEGUN`）或 `5`（`BTYPE_CONS_FIRE`）设置 Animator Bool `consattack=true` 后播放 `idle`；当前配置中猫 1–6、企鹅 8003/8004 为类型 5，狗 7–12 为类型 1，其余英雄为类型 0。英雄技能在 `yield_attack` 中显式播放 `attack`；`on_die` 播放 `fall` 并发送 PVP 死亡消息，不能据此把普通关卡失败直接等同于英雄 `fall`。
 - 24 套 UI Spine 已离线烘为 950 张 RGBA PNG，位于 `game_assets/hero_animations/hero_<sourceId>/`，15 fps、最长边 192 px、共 33.16 MiB；主界面当前英雄与英雄选择面板已用 `ImageAnimator` 接入，未选中项保留静态原版头像，显示尺寸按帧宽高比缩放。
 - 12 张原版地图背景位于 `game_assets/maps/`，由新版 APK `scene_old.450580014` 的原生场景网格、材质、纹理和正交相机静态渲染为 960×540 RGBA；1–11 按 `prop_map` 映射到 16 章，12 为春节场景资源。现有 1/3/5 与旧提取结果逐像素一致；静态光照为近似值，未包含运行时粒子、水效和动态动画。
 - 本地 WAV 已替换旧占位 OGG；当前战斗音效映射仍为近似匹配。
