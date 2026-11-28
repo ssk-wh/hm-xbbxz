@@ -9,5 +9,13 @@
   },
   "description": "小兵别嚣张 HarmonyOS NEXT native application",
   "license": "UNLICENSED",
-  "dependencies": {}
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "verify:offline": "node scripts/verify-offline.mjs --build",
+    "verify:device": "node scripts/verify-offline.mjs --build --device"
+  },
+  "devDependencies": {
+    "adm-zip": "^0.6.1",
+    "tsx": "^4.23.15"
+  }
 }

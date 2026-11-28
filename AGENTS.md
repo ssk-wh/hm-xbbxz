@@ -27,10 +27,14 @@
 ## 验证与构建
 
 ```bash
-npx --yes tsx --test test/*.test.ts
+npm test
 git diff --check
 ```
 
+- 联网时先执行一次 `npm ci` 预备 `tsx` 与 `adm-zip`；完成后本地验证不访问网络，离线恢复依赖时使用 `npm ci --offline`。
+- `npm run verify:offline` 依次执行全部回归测试、Windows 本地 HAP 构建、HAP ZIP 结构校验（引导资源、40 套炮塔清单、无 INTERNET 权限），报告写入仓库外 `..\preview\offline-verify\<时间戳>`。
+- `npm run verify:device` 在离线验证基础上通过 USB `hdc` 安装并启动 HAP，自动点击引导/出战/开始战斗，抓取布局与截图，并验证重启后引导不重复。手机不需要联网，但必须开启 USB 调试；多设备时追加 `--target=<connect-key>`，自定义 HAP 或 hdc 路径使用 `--hap=<path>`、`--device=<hdc路径>`。
+- 无设备时 `verify:offline` 只能证明测试、构建和包结构通过，不能表述为运行时或视觉等价；实机/模拟器视觉验证仍须单独完成。
 - 推送到 `main` 触发 `.github/workflows/build.yml`。使用提交的完整 SHA 查询 run，不猜短 SHA。
 - CI 固定 HarmonyOS CLI `5.1.0.840`、JDK 17，生成未签名 HAP/APP 和构建日志。
 - Windows 本地工具放在仓库外 `..\tools`：JDK 17、HarmonyOS CLI `5.1.0.849` Windows；CI 仍用 Linux `5.1.0.840`。840 的 Windows 官方直链返回 404，849 使用镜像包并通过 SHA256 校验。
