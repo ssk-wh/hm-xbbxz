@@ -184,14 +184,14 @@ jobs:
           set -euo pipefail
           rm -rf artifacts
           mkdir -p artifacts/hap artifacts/app
-          mapfile -d '' hap_files < <(find entry/build -type f -name '*.hap' -print0)
+          mapfile -d '' hap_files < <(find entry/build -type f -name '*.hap' ! -name '*-unsigned.hap' -print0)
           mapfile -d '' app_files < <(find build/outputs/default -type f -name '*.app' -print0)
-          if (( ${#hap_files[@]} == 0 )); then
-            echo 'No HAP artifact was produced.' >&2
+          if (( ${#hap_files[@]} != 1 )); then
+            echo 'Expected exactly one primary HAP artifact.' >&2
             exit 1
           fi
-          if (( ${#app_files[@]} == 0 )); then
-            echo 'No APP artifact was produced.' >&2
+          if (( ${#app_files[@]} != 1 )); then
+            echo 'Expected exactly one APP artifact.' >&2
             exit 1
           fi
           cp "${hap_files[@]}" artifacts/hap/
