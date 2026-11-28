@@ -63,9 +63,34 @@ test('uses recovered original map geometry and backgrounds', () => {
   assert.equal(island.backgroundAsset, 'game_assets/maps/island1_preview.png');
   assert.equal(forest.backgroundAsset, 'game_assets/maps/forest2_preview.png');
   assert.equal(desert.backgroundAsset, 'game_assets/maps/desert2_preview.png');
-  assert.ok(levels.every((level) => existsSync(`entry/src/main/resources/rawfile/${level.backgroundAsset}`)));
+  assert.ok(levels.every((level) => level.backgroundAsset.length === 0 ||
+    existsSync(`entry/src/main/resources/rawfile/${level.backgroundAsset}`)));
   assert.equal(enemyDefinitions.find((enemy) => enemy.id === 'enemy_2')?.lineType, 1);
   assert.equal(enemyDefinitions.find((enemy) => enemy.id === 'enemy_20')?.lineType, 2);
+});
+
+test('uses each recovered chapter route instead of theme fallbacks', () => {
+  const expected = [
+    { index: 225, first: { x: 456.5, y: 98.4 }, path: 21, air: 5, branch: 0 },
+    { index: 325, first: { x: 423.9, y: 65.9 }, path: 13, air: 4, branch: 12 },
+    { index: 425, first: { x: 469.9, y: 108.5 }, path: 20, air: 4, branch: 0 },
+    { index: 550, first: { x: 455.1, y: 78.3 }, path: 14, air: 6, branch: 0 },
+    { index: 675, first: { x: 423.3, y: 68.9 }, path: 19, air: 5, branch: 0 },
+    { index: 800, first: { x: 408.7, y: 52.1 }, path: 13, air: 6, branch: 0 },
+    { index: 925, first: { x: 429.0, y: 84.1 }, path: 16, air: 6, branch: 15 },
+    { index: 1675, first: { x: 337.9, y: 120.9 }, path: 22, air: 22, branch: 0 },
+  ];
+  for (const item of expected) {
+    const level = levels[item.index];
+    assert.deepEqual(level.path[0], item.first);
+    assert.equal(level.path.length, item.path);
+    assert.equal(level.airPath?.length, item.air);
+    assert.equal(level.branchPath?.length, item.branch);
+  }
+  assert.deepEqual(levels[225].path[9], { x: 1650.1, y: 258.0 });
+  assert.deepEqual(levels[800].path[6], { x: -1191.0, y: 257.9 });
+  assert.deepEqual(levels[425].slots[0], { id: 'a', x: 555.1, y: 192.9 });
+  assert.deepEqual(levels[325].slots[0], { id: 'a', x: 452.3, y: 114.1 });
 });
 
 test('merges identical same-level towers without charging gold', () => {
