@@ -125,8 +125,8 @@ export struct BattleView {
           }
           this.startLoop();
         })
-        .onAreaChange((_oldArea: Area, newArea: Area) => {
-          this.renderer?.resize(newArea.width, newArea.height);
+        .onAreaChange((_oldArea: Area, _newArea: Area) => {
+          this.renderer?.resize(this.canvasContext.width, this.canvasContext.height);
           this.renderer?.draw(this.engine);
         })
         .onTouch((event?: TouchEvent) => {
