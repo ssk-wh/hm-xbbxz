@@ -35,7 +35,7 @@ export class GameAssets {
           pixelMap = undefined;
           this.bitmaps.set(path, bitmap);
         } finally {
-          pixelMap?.close();
+          pixelMap?.release();
           source.release();
         }
       } catch (error) {
