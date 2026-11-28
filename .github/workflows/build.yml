@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -122,24 +122,48 @@ jobs:
 
             local -a errors=()
             local -a context=()
+            local -a diagnostics=()
+            local remaining_context=0
             while IFS= read -r line || [[ -n "$line" ]]; do
               if [[ ${#context[@]} -lt 8 && -n "$line" ]]; then
                 context+=("$line")
+              fi
+              if [[ "$line" =~ ArkTS:(ERROR|WARN).*File: ]]; then
+                remaining_context=6
+              fi
+              if (( remaining_context > 0 )); then
+                diagnostics+=("$line")
+                remaining_context=$((remaining_context - 1))
               fi
               if [[ ${#errors[@]} -lt 8 && "$line" =~ (ERROR|Error|error|FAILED|Failed|failed|Exception|exception|ArkTS|arkts|not found|Cannot|cannot|错误|失败) ]]; then
                 errors+=("$line")
               fi
             done < "$log"
-            if (( ${#errors[@]} == 0 )); then
+
+            if (( ${#diagnostics[@]} > 0 )); then
+              local message="ArkTS diagnostics:%0A"
+              for line in "${diagnostics[@]}"; do
+                line="${line//'%'/'%25'}"
+                line="${line//$'\r'/'%0D'}"
+                message+="${line}%0A"
+              done
+              printf '::error title=%s::%s\n' "$name" "$message"
+            elif (( ${#errors[@]} == 0 )); then
               errors=("${context[@]}")
             fi
-            for line in "${errors[@]}"; do
-              line="${line//'%'/'%25'}"
-              line="${line//$'\r'/'%0D'}"
-              printf '::error title=%s::%s\n' "$name" "$line"
-            done
-            printf '::error title=%s::Hvigor exited with code %s. Full output is in the %s build log and job summary.\n' \
-              "$name" "$status" "$name"
+
+            if (( ${#diagnostics[@]} > 0 )); then
+              printf '::error title=%s::Hvigor exited with code %s. Full output is in the %s build log and job summary.\n' \
+                "$name" "$status" "$name"
+            else
+              for line in "${errors[@]}"; do
+                line="${line//'%'/'%25'}"
+                line="${line//$'\r'/'%0D'}"
+                printf '::error title=%s::%s\n' "$name" "$line"
+              done
+              printf '::error title=%s::Hvigor exited with code %s. Full output is in the %s build log and job summary.\n' \
+                "$name" "$status" "$name"
+            fi
             return "$status"
           }
           run_build clean hvigorw clean --no-daemon
