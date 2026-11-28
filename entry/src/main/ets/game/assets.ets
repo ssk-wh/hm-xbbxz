@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { image } from '@kit.ImageKit';
+import { util } from '@kit.ArkTS';
 
 export class GameAssets {
   private readonly bitmaps: Map<string, ImageBitmap> = new Map();
@@ -40,6 +41,32 @@ export class GameAssets {
         }
       } catch (error) {
         console.warn(`Unable to load local asset: ${path}`);
+      }
+    }
+  }
+
+  async loadText(path: string): Promise<string | undefined> {
+    if (this.disposed || path.length === 0) {
+      return undefined;
+    }
+    try {
+      const data = await this.context.resourceManager.getRawFileContent(path);
+      if (this.disposed) {
+        return undefined;
+      }
+      return new util.TextDecoder('utf-8').decode(data);
+    } catch (error) {
+      console.warn(`Unable to load local text asset: ${path}`);
+      return undefined;
+    }
+  }
+
+  unload(paths: string[]): void {
+    for (const path of paths) {
+      const bitmap = this.bitmaps.get(path);
+      if (bitmap) {
+        bitmap.close();
+        this.bitmaps.delete(path);
       }
     }
   }

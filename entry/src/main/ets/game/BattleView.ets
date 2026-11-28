@@ -115,6 +115,10 @@ export struct BattleView {
     if (this.disposed) {
       return;
     }
+    await this.renderer?.loadHeroAnimation(this.hero.id);
+    if (this.disposed) {
+      return;
+    }
     await this.audio.initialize(context, SOUND_FILES);
     if (this.disposed) {
       return;
@@ -393,7 +397,9 @@ export struct BattleView {
         .opacity(this.isSkillUnlocked(skill) && this.getSkillCooldown(skill.id) <= 0 ? 1 : 0.5)
         .onClick(() => {
           if (this.isSkillUnlocked(skill)) {
-            this.engine.castSkill(skill.id);
+            if (this.engine.castSkill(skill.id)) {
+              this.renderer?.playHeroAttack();
+            }
             this.syncUi();
           }
         })
@@ -743,7 +749,9 @@ export struct BattleView {
       return;
     }
     if (this.lastTimestamp > 0) {
-      this.engine.update((timestamp - this.lastTimestamp) / 1000);
+      const deltaSeconds = (timestamp - this.lastTimestamp) / 1000;
+      this.engine.update(deltaSeconds);
+      this.renderer?.updateHeroAnimation(deltaSeconds, this.engine.phase, this.engine.speed);
     }
     this.lastTimestamp = timestamp;
     this.renderer?.draw(this.engine);
@@ -811,6 +819,7 @@ export struct BattleView {
     this.resultStars = 0;
     this.dragging = false;
     this.lastTimestamp = 0;
+    this.renderer?.resetHeroAnimation();
     this.syncUi();
     this.renderer?.draw(this.engine);
   }

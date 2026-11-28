@@ -1,12 +1,14 @@
 import { GameAssets } from './assets';
+import { BattleHeroAnimation } from './heroAnimation';
 import { GameEngine, isTeleportSegment } from './engine';
-import { Enemy, Point, Tower, TowerDefinition, VisualEffect } from './model';
+import { BattlePhase, Enemy, Point, Tower, TowerDefinition, VisualEffect } from './model';
 
 const TAU = Math.PI * 2;
 
 export class BattleRenderer {
   private readonly context: CanvasRenderingContext2D;
   private readonly assets: GameAssets;
+  private readonly heroAnimation: BattleHeroAnimation;
   private viewportWidth: number = 0;
   private viewportHeight: number = 0;
   private scale: number = 1;
@@ -16,6 +18,24 @@ export class BattleRenderer {
   constructor(context: CanvasRenderingContext2D, assets: GameAssets) {
     this.context = context;
     this.assets = assets;
+    this.heroAnimation = new BattleHeroAnimation(assets);
+  }
+
+  async loadHeroAnimation(heroId: string): Promise<void> {
+    await this.heroAnimation.load(heroId);
+  }
+
+  updateHeroAnimation(deltaSeconds: number, phase: BattlePhase, speed: number): void {
+    const active = phase === 'preparation' || phase === 'running';
+    this.heroAnimation.update(deltaSeconds, active, phase === 'running' ? speed : 1);
+  }
+
+  playHeroAttack(): void {
+    this.heroAnimation.play('attack');
+  }
+
+  resetHeroAnimation(): void {
+    this.heroAnimation.reset();
   }
 
   resize(width: number, height: number): void {
@@ -255,14 +275,17 @@ export class BattleRenderer {
     if (!definition || !start) {
       return;
     }
-    const bitmap = this.assets.get(definition.asset);
-    if (bitmap) {
-      const height = 96;
-      const width = height * bitmap.width / bitmap.height;
-      this.context.drawImage(bitmap, start.x - width / 2, start.y - height / 2, width, height);
-    } else {
-      this.drawCircle(start.x, start.y, 30, '#ffe083');
-      this.drawCircle(start.x, start.y, 15, '#4a3827');
+    const animated = this.heroAnimation.draw(this.context, start.x, start.y, 1);
+    if (!animated) {
+      const bitmap = this.assets.get(definition.asset);
+      if (bitmap) {
+        const height = 96;
+        const width = height * bitmap.width / bitmap.height;
+        this.context.drawImage(bitmap, start.x - width / 2, start.y - height / 2, width, height);
+      } else {
+        this.drawCircle(start.x, start.y, 30, '#ffe083');
+        this.drawCircle(start.x, start.y, 15, '#4a3827');
+      }
     }
     if (engine.hero.attackFlash > 0) {
       this.context.beginPath();

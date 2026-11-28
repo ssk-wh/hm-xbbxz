@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   BattleHeroAnimationClock,
   BattleHeroAnimationManifest,
-} from '../entry/src/main/ets/game/heroAnimation';
+} from '../entry/src/main/ets/game/heroAnimationClock';
 
 function manifest(): BattleHeroAnimationManifest {
   const frames = [0, 1, 2].map((index) => ({
