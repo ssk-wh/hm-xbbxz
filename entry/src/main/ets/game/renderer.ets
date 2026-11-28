@@ -69,7 +69,7 @@ export class BattleRenderer {
         continue;
       }
       const hasTarget = tower.targetId >= 0;
-      runtime.clock.setTargeting(hasTarget && definition.attackWarning === true);
+      runtime.clock.setWarning(hasTarget && definition.attackWarning === true);
       if (definition.fixedTurret || !hasTarget) {
         runtime.clock.resetDirection();
         runtime.angleReady = false;

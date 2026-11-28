@@ -6,7 +6,13 @@ import {
 } from './towerAnimationClock';
 
 const BATTLE_TOWER_ANIMATION_ROOT = 'game_assets/tower_battle_animations';
-const ANIMATION_STATES: BattleTowerAnimationState[] = ['idle', 'attack', 'prepare'];
+const ANIMATION_STATES: BattleTowerAnimationState[] = [
+  'idle',
+  'attack',
+  'attack_enter',
+  'attack_idle',
+  'attack_leave',
+];
 
 export class BattleTowerAnimation {
   private readonly assets: GameAssets;

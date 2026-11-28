@@ -1,4 +1,9 @@
-export type BattleTowerAnimationState = 'idle' | 'attack' | 'prepare';
+export type BattleTowerAnimationState =
+  | 'idle'
+  | 'attack'
+  | 'attack_enter'
+  | 'attack_idle'
+  | 'attack_leave';
 
 export interface BattleTowerAnimationFrame {
   atlas: string;
@@ -38,7 +43,7 @@ export class BattleTowerAnimationClock {
   private state: BattleTowerAnimationState = 'idle';
   private elapsed: number = 0;
   private directionIndex: number = 0;
-  private targeting: boolean = false;
+  private warning: boolean = false;
 
   setManifest(manifest: BattleTowerAnimationManifest | undefined): void {
     this.manifest = manifest;
@@ -49,7 +54,7 @@ export class BattleTowerAnimationClock {
   reset(): void {
     this.state = 'idle';
     this.elapsed = 0;
-    this.targeting = false;
+    this.warning = false;
   }
 
   resetDirection(): void {
@@ -77,14 +82,22 @@ export class BattleTowerAnimationClock {
     this.directionIndex = bestIndex;
   }
 
-  setTargeting(targeting: boolean): void {
-    this.targeting = targeting;
-    if (!targeting && this.state !== 'idle') {
-      this.play('idle');
+  setWarning(warning: boolean): void {
+    this.warning = warning;
+    if (warning && (this.state === 'idle' || this.state === 'attack_leave')) {
+      if (!this.play('attack_enter')) {
+        this.play('attack_idle');
+      }
       return;
     }
-    if (targeting && this.state === 'idle') {
-      this.play('prepare');
+    if (!warning && (this.state === 'attack_enter' || this.state === 'attack_idle')) {
+      if (!this.play('attack_leave')) {
+        this.play('idle');
+      }
+      return;
+    }
+    if (!warning && this.state !== 'attack_leave') {
+      this.play('idle');
     }
   }
 
@@ -112,10 +125,25 @@ export class BattleTowerAnimationClock {
     if (this.elapsed < clip.duration) {
       return;
     }
-    const nextState: BattleTowerAnimationState = this.targeting ? 'prepare' : 'idle';
-    if (!this.play(nextState)) {
-      this.play('idle');
+    if (this.state === 'attack_idle') {
+      this.elapsed = clip.duration;
+      return;
     }
+    if (this.state === 'attack') {
+      if (this.warning) {
+        this.elapsed = clip.duration;
+      } else {
+        this.play('idle');
+      }
+      return;
+    }
+    if (this.state === 'attack_enter') {
+      if (!this.play('attack_idle')) {
+        this.play('idle');
+      }
+      return;
+    }
+    this.play('idle');
   }
 
   get currentState(): BattleTowerAnimationState {

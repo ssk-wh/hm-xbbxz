@@ -6,7 +6,7 @@ import {
   BattleTowerAnimationManifest,
 } from '../entry/src/main/ets/game/towerAnimationClock';
 
-function direction(angle: number, prepare: boolean = true): BattleTowerAnimationDirection {
+function direction(angle: number, warning: boolean = true): BattleTowerAnimationDirection {
   const frames = [0, 1, 2].map((index) => ({
     atlas: `${angle}.png`,
     x: index * 32,
@@ -18,8 +18,10 @@ function direction(angle: number, prepare: boolean = true): BattleTowerAnimation
     idle: { duration: 1.5, loop: true, frames },
     attack: { duration: 1, loop: false, frames },
   };
-  if (prepare) {
-    clips.prepare = { duration: 1, loop: true, frames };
+  if (warning) {
+    clips.attack_enter = { duration: 1, loop: false, frames };
+    clips.attack_idle = { duration: 1, loop: true, frames };
+    clips.attack_leave = { duration: 1, loop: false, frames };
   }
   return { angle, clips };
 }
@@ -62,50 +64,60 @@ test('battle tower selects the nearest direction across the angle wrap', () => {
   assert.equal(clock.currentDirectionIndex, 0);
 });
 
-test('attack warning loops while a target remains in range', () => {
+test('attack warning enters and loops while a target remains in range', () => {
   const clock = new BattleTowerAnimationClock();
   clock.setManifest(manifest());
-  assert.equal(clock.setTargeting(true), undefined);
-  assert.equal(clock.currentState, 'prepare');
+  clock.setWarning(true);
+  assert.equal(clock.currentState, 'attack_enter');
+  clock.update(0.6);
+  assert.equal(clock.currentState, 'attack_enter');
+  clock.update(0.5);
+  assert.equal(clock.currentState, 'attack_idle');
   clock.update(0.6);
   assert.equal(clock.currentFrame?.x, 32);
   clock.update(0.6);
   assert.equal(clock.currentFrame?.x, 0);
 });
 
-test('warning tower returns from attack to prepare while still targeting', () => {
+test('warning tower holds the attack pose until its target leaves', () => {
   const clock = new BattleTowerAnimationClock();
   clock.setManifest(manifest());
-  clock.setTargeting(true);
-  assert.equal(clock.play('attack'), true);
+  clock.setWarning(true);
+  clock.play('attack');
   clock.update(0.6);
   assert.equal(clock.currentState, 'attack');
   assert.equal(clock.currentFrame?.x, 32);
   clock.update(0.5);
-  assert.equal(clock.currentState, 'prepare');
-  assert.equal(clock.currentFrame?.x, 0);
+  assert.equal(clock.currentState, 'attack');
+  assert.equal(clock.currentFrame?.x, 64);
+  clock.update(1);
+  assert.equal(clock.currentFrame?.x, 64);
 });
 
-test('leaving warning returns to idle and ordinary attack also returns to idle', () => {
+test('leaving warning plays attack_leave and ordinary attack returns to idle', () => {
   const clock = new BattleTowerAnimationClock();
   clock.setManifest(manifest());
-  clock.setTargeting(true);
-  clock.setTargeting(false);
+  clock.setWarning(true);
+  clock.update(1);
+  assert.equal(clock.currentState, 'attack_idle');
+  clock.setWarning(false);
+  assert.equal(clock.currentState, 'attack_leave');
+  clock.update(1);
   assert.equal(clock.currentState, 'idle');
   clock.play('attack');
-  clock.setTargeting(false);
+  clock.setWarning(false);
   assert.equal(clock.currentState, 'idle');
   clock.play('attack');
   clock.update(1);
   assert.equal(clock.currentState, 'idle');
 });
 
-test('towers without a warning clip keep their idle pose while targeting', () => {
+test('towers without warning clips keep their idle pose while targeting', () => {
   const warningManifest = manifest();
   warningManifest.directions = warningManifest.directions.map((item) => direction(item.angle, false));
   const clock = new BattleTowerAnimationClock();
   clock.setManifest(warningManifest);
-  clock.setTargeting(true);
+  clock.setWarning(true);
   assert.equal(clock.currentState, 'idle');
 });
 
@@ -113,7 +125,7 @@ test('missing tower animation metadata falls back without throwing', () => {
   const clock = new BattleTowerAnimationClock();
   clock.setManifest(undefined);
   clock.setDirection(1);
-  clock.setTargeting(true);
+  clock.setWarning(true);
   assert.equal(clock.play('attack'), false);
   clock.update(1);
   assert.equal(clock.currentFrame, undefined);
