@@ -1,5 +1,7 @@
 import { common } from '@kit.AbilityKit';
-import { audio, media } from '@kit.MediaKit';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { audio } from '@kit.AudioKit';
+import { media } from '@kit.MediaKit';
 import { BattleEventKind } from './model';
 
 const THROTTLE_MS = 45;
