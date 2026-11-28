@@ -31,13 +31,17 @@ struct BattlePage {
   }
 
   build() {
-    BattleView({
-      level: this.level,
-      towerDefinitions: towerDefinitions,
-      enemyDefinitions: enemyDefinitions,
-      skills: skills,
-      hero: this.hero,
-      soundEnabled: this.profile.soundEnabled,
-    })
+    Stack() {
+      BattleView({
+        level: this.level,
+        towerDefinitions: towerDefinitions,
+        enemyDefinitions: enemyDefinitions,
+        skills: skills,
+        hero: this.hero,
+        soundEnabled: this.profile.soundEnabled,
+      })
+    }
+    .width('100%')
+    .height('100%')
   }
 }
