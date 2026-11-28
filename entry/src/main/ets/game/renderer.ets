@@ -1,0 +1,296 @@
+import { GameAssets } from './assets';
+import { GameEngine } from './engine';
+import { Enemy, Point, Tower, TowerDefinition, VisualEffect } from './model';
+
+const TAU = Math.PI * 2;
+
+export class BattleRenderer {
+  private viewportWidth: number = 0;
+  private viewportHeight: number = 0;
+  private scale: number = 1;
+  private offsetX: number = 0;
+  private offsetY: number = 0;
+
+  constructor(
+    private readonly context: CanvasRenderingContext2D,
+    private readonly assets: GameAssets,
+  ) {}
+
+  resize(width: number, height: number): void {
+    this.viewportWidth = width;
+    this.viewportHeight = height;
+  }
+
+  toWorld(x: number, y: number): Point {
+    return {
+      x: (x - this.offsetX) / this.scale,
+      y: (y - this.offsetY) / this.scale,
+    };
+  }
+
+  draw(engine: GameEngine): void {
+    const level = engine.level;
+    this.context.clearRect(0, 0, this.viewportWidth, this.viewportHeight);
+    this.context.fillStyle = '#101820';
+    this.context.fillRect(0, 0, this.viewportWidth, this.viewportHeight);
+    this.scale = Math.min(this.viewportWidth / level.width, this.viewportHeight / level.height);
+    this.offsetX = (this.viewportWidth - level.width * this.scale) / 2;
+    this.offsetY = (this.viewportHeight - level.height * this.scale) / 2;
+
+    this.context.save();
+    this.context.translate(this.offsetX, this.offsetY);
+    this.context.scale(this.scale, this.scale);
+    this.drawBackground(engine);
+    this.drawPath(engine);
+    this.drawSlots(engine);
+    this.drawTowers(engine);
+    this.drawEnemies(engine);
+    this.drawProjectiles(engine);
+    this.drawEffects(engine.effects);
+    this.context.restore();
+  }
+
+  private drawBackground(engine: GameEngine): void {
+    const background = this.assets.get(engine.level.backgroundAsset);
+    if (background) {
+      this.context.drawImage(background, 0, 0, engine.level.width, engine.level.height);
+      return;
+    }
+    const gradient = this.context.createLinearGradient(0, 0, 0, engine.level.height);
+    gradient.addColorStop(0, '#274b3f');
+    gradient.addColorStop(1, '#142d2a');
+    this.context.fillStyle = gradient;
+    this.context.fillRect(0, 0, engine.level.width, engine.level.height);
+    this.context.fillStyle = 'rgba(255,255,255,0.035)';
+    for (let x = 0; x < engine.level.width; x += 64) {
+      for (let y = 0; y < engine.level.height; y += 64) {
+        this.context.fillRect(x, y, 32, 32);
+      }
+    }
+  }
+
+  private drawPath(engine: GameEngine): void {
+    const path = engine.level.path;
+    if (path.length < 2) {
+      return;
+    }
+    this.context.beginPath();
+    this.context.moveTo(path[0].x, path[0].y);
+    for (let index = 1; index < path.length; index++) {
+      this.context.lineTo(path[index].x, path[index].y);
+    }
+    this.context.lineCap = 'round';
+    this.context.lineJoin = 'round';
+    this.context.strokeStyle = '#15221f';
+    this.context.lineWidth = engine.level.pathWidth + 18;
+    this.context.stroke();
+    this.context.strokeStyle = '#a67c52';
+    this.context.lineWidth = engine.level.pathWidth;
+    this.context.stroke();
+    this.context.strokeStyle = 'rgba(255,235,190,0.16)';
+    this.context.lineWidth = engine.level.pathWidth * 0.62;
+    this.context.stroke();
+
+    const start = path[0];
+    const end = path[path.length - 1];
+    this.drawCircle(start.x, start.y, 19, '#5fd08b');
+    this.drawCircle(end.x, end.y, 28, '#e5534b');
+    this.context.fillStyle = '#ffffff';
+    this.context.font = 'bold 24px sans-serif';
+    this.context.textAlign = 'center';
+    this.context.textBaseline = 'middle';
+    this.context.fillText('♜', end.x, end.y + 1);
+  }
+
+  private drawSlots(engine: GameEngine): void {
+    const selectedBuild = engine.selectedBuild;
+    for (const slot of engine.level.slots) {
+      if (engine.getTowerAt(slot.id)) {
+        continue;
+      }
+      if (selectedBuild) {
+        this.drawRange(slot.x, slot.y, selectedBuild.range, selectedBuild);
+      }
+      this.context.beginPath();
+      this.context.arc(slot.x, slot.y, 25, 0, TAU);
+      this.context.fillStyle = 'rgba(8,20,18,0.55)';
+      this.context.fill();
+      this.context.lineWidth = 3;
+      this.context.strokeStyle = selectedBuild && engine.gold >= selectedBuild.cost
+        ? '#ffd36a'
+        : 'rgba(255,255,255,0.35)';
+      this.context.stroke();
+      this.context.strokeStyle = '#ffffff';
+      this.context.lineWidth = 4;
+      this.context.beginPath();
+      this.context.moveTo(slot.x - 9, slot.y);
+      this.context.lineTo(slot.x + 9, slot.y);
+      this.context.moveTo(slot.x, slot.y - 9);
+      this.context.lineTo(slot.x, slot.y + 9);
+      this.context.stroke();
+    }
+
+    const selected = engine.selectedTower;
+    if (selected) {
+      const definition = engine.towerDefinitions.find((item) => item.id === selected.definitionId);
+      const slot = engine.getSlot(selected.slotId);
+      if (definition && slot) {
+        let range = definition.range;
+        for (let index = 0; index < selected.level - 1; index++) {
+          range += definition.rangeGrowth[index] ?? 0;
+        }
+        this.drawRange(slot.x, slot.y, range, definition);
+        this.context.beginPath();
+        this.context.arc(slot.x, slot.y, 31, 0, TAU);
+        this.context.strokeStyle = '#ffe28a';
+        this.context.lineWidth = 4;
+        this.context.stroke();
+      }
+    }
+  }
+
+  private drawRange(x: number, y: number, range: number, definition: TowerDefinition): void {
+    this.context.beginPath();
+    this.context.arc(x, y, range, 0, TAU);
+    this.context.fillStyle = definition.targetsFlying ? 'rgba(94,190,255,0.08)' : 'rgba(255,214,106,0.07)';
+    this.context.fill();
+    this.context.setLineDash([8, 8]);
+    this.context.strokeStyle = definition.targetsFlying ? 'rgba(94,190,255,0.5)' : 'rgba(255,214,106,0.5)';
+    this.context.lineWidth = 2;
+    this.context.stroke();
+    this.context.setLineDash([]);
+  }
+
+  private drawTowers(engine: GameEngine): void {
+    for (const tower of engine.towers) {
+      const slot = engine.getSlot(tower.slotId);
+      const definition = engine.towerDefinitions.find((item) => item.id === tower.definitionId);
+      if (!slot || !definition) {
+        continue;
+      }
+      this.drawTower(tower, slot.x, slot.y, definition.asset, definition.id);
+      this.context.fillStyle = '#ffffff';
+      this.context.font = 'bold 17px sans-serif';
+      this.context.textAlign = 'center';
+      this.context.textBaseline = 'middle';
+      this.context.fillText(`${tower.level}`, slot.x, slot.y + 34);
+    }
+  }
+
+  private drawTower(tower: Tower, x: number, y: number, asset: string, definitionId: string): void {
+    const bitmap = this.assets.get(asset);
+    if (bitmap) {
+      const size = 92 + (tower.level - 1) * 7;
+      this.context.drawImage(bitmap, x - size / 2, y - size / 2, size, size);
+      return;
+    }
+    this.context.save();
+    this.context.translate(x, y);
+    this.context.rotate(tower.angle);
+    const color = this.colorFor(definitionId);
+    this.context.fillStyle = '#20302c';
+    this.context.fillRect(-6, -7, 47 + tower.attackFlash * 90, 14);
+    this.context.fillStyle = color;
+    this.context.fillRect(-5, -5, 39 + tower.attackFlash * 90, 10);
+    this.context.restore();
+    this.drawCircle(x, y, 25, color);
+    this.drawCircle(x, y, 12, '#f8e6b0');
+  }
+
+  private drawEnemies(engine: GameEngine): void {
+    for (const enemy of engine.enemies) {
+      const definition = engine.enemyDefinitions.find((item) => item.id === enemy.definitionId);
+      if (!definition) {
+        continue;
+      }
+      this.drawEnemy(enemy, definition.asset, definition.scale, definition.id);
+      const width = Math.max(38, 42 * definition.scale);
+      const y = enemy.y - 33 * definition.scale;
+      this.context.fillStyle = 'rgba(0,0,0,0.65)';
+      this.context.fillRect(enemy.x - width / 2, y, width, 7);
+      this.context.fillStyle = enemy.hp / enemy.maxHp > 0.35 ? '#67df85' : '#ff665c';
+      this.context.fillRect(enemy.x - width / 2, y, width * Math.max(0, enemy.hp / enemy.maxHp), 7);
+    }
+  }
+
+  private drawEnemy(enemy: Enemy, asset: string, scale: number, definitionId: string): void {
+    const bitmap = this.assets.get(asset);
+    if (bitmap) {
+      const width = bitmap.width * scale;
+      const height = bitmap.height * scale;
+      this.context.drawImage(bitmap, enemy.x - width / 2, enemy.y - height / 2, width, height);
+      return;
+    }
+    this.context.save();
+    this.context.translate(enemy.x, enemy.y);
+    this.context.rotate(enemy.angle);
+    this.context.fillStyle = enemy.hitFlash > 0 ? '#ffffff' : this.colorFor(definitionId);
+    this.context.beginPath();
+    this.context.ellipse(0, 0, 20 * scale, 14 * scale, 0, 0, TAU);
+    this.context.fill();
+    this.context.fillStyle = '#26332e';
+    this.context.beginPath();
+    this.context.moveTo(22 * scale, 0);
+    this.context.lineTo(10 * scale, -8 * scale);
+    this.context.lineTo(10 * scale, 8 * scale);
+    this.context.closePath();
+    this.context.fill();
+    this.context.restore();
+    if (enemy.stunRemaining > 0) {
+      this.context.fillStyle = '#8bdcff';
+      this.context.font = '22px sans-serif';
+      this.context.textAlign = 'center';
+      this.context.fillText('✦', enemy.x, enemy.y - 28 * scale);
+    }
+  }
+
+  private drawProjectiles(engine: GameEngine): void {
+    for (const projectile of engine.projectiles) {
+      this.context.beginPath();
+      this.context.moveTo(projectile.previousX, projectile.previousY);
+      this.context.lineTo(projectile.x, projectile.y);
+      this.context.strokeStyle = projectile.damageType === 'magic' ? '#72c9ff' : '#ffe6a3';
+      this.context.lineWidth = 4;
+      this.context.stroke();
+      this.drawCircle(projectile.x, projectile.y, 5, '#ffffff');
+    }
+  }
+
+  private drawEffects(effects: VisualEffect[]): void {
+    for (const effect of effects) {
+      const progress = 1 - effect.remaining / effect.duration;
+      const alpha = Math.max(0, 1 - progress);
+      this.context.save();
+      this.context.globalAlpha = alpha;
+      if (effect.kind === 'gold' || effect.kind === 'leak') {
+        this.context.fillStyle = effect.kind === 'gold' ? '#ffe077' : '#ff766b';
+        this.context.font = 'bold 22px sans-serif';
+        this.context.textAlign = 'center';
+        this.context.fillText(effect.text, effect.x, effect.y - progress * 35);
+      } else {
+        this.context.beginPath();
+        this.context.arc(effect.x, effect.y, effect.radius * (0.25 + progress * 0.75), 0, TAU);
+        this.context.strokeStyle = effect.kind === 'skill' ? '#8fdcff' : '#ffe6a3';
+        this.context.lineWidth = 5 * alpha + 1;
+        this.context.stroke();
+      }
+      this.context.restore();
+    }
+  }
+
+  private drawCircle(x: number, y: number, radius: number, color: string): void {
+    this.context.beginPath();
+    this.context.arc(x, y, radius, 0, TAU);
+    this.context.fillStyle = color;
+    this.context.fill();
+  }
+
+  private colorFor(id: string): string {
+    let hash = 0;
+    for (let index = 0; index < id.length; index++) {
+      hash = (hash * 31 + id.charCodeAt(index)) & 0xffffff;
+    }
+    const colors = ['#e7a84b', '#5fb5e8', '#d96b72', '#77bd72', '#a98bdd'];
+    return colors[Math.abs(hash) % colors.length];
+  }
+}
