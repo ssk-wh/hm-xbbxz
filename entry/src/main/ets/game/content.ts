@@ -161,7 +161,7 @@ function createHeroDefinitions(): HeroDefinition[] {
     range: hero.range * ATTACK_RANGE_SCALE,
     attackInterval: hero.attackDelay > 0 ? hero.attackDelay : hero.attackFrequency * 0.1,
     projectileSpeed: 620,
-    asset: '',
+    asset: `game_assets/heroes/hero_${hero.id}.png`,
     sourceId: hero.id,
   }));
 }

@@ -251,7 +251,9 @@ export class BattleRenderer {
     }
     const bitmap = this.assets.get(definition.asset);
     if (bitmap) {
-      this.context.drawImage(bitmap, start.x - 36, start.y - 36, 72, 72);
+      const height = 96;
+      const width = height * bitmap.width / bitmap.height;
+      this.context.drawImage(bitmap, start.x - width / 2, start.y - height / 2, width, height);
     } else {
       this.drawCircle(start.x, start.y, 30, '#ffe083');
       this.drawCircle(start.x, start.y, 15, '#4a3827');

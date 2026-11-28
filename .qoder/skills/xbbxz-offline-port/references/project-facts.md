@@ -22,6 +22,7 @@
 - 生成器：`D:\my_projects\xbbxz\.tmp\generate-original-data.mjs`；在仓库根目录运行 `node ../.tmp/generate-original-data.mjs`。
 - 旧 OBB 地图数据：`.tmp\obb\assets\bundle\res_map.1558643918` 与 `scene_*. *` bundle；按真实 MapData 结构解析，不用固定偏移 64。
 - 已接入 rawfile 资源位于 `entry/src/main/resources/rawfile/game_assets/`；动态 `$rawfile` 路径已通过 CI。
+- 24 个英雄战斗立绘位于 `game_assets/heroes/hero_<sourceId>.png`，来自新版 APK 原生 `IconBig`/大幅预览 Sprite；狗 11/12 按 `Model/IconBig` 身份纠正。当前是固定姿态原版立绘，不是 Spine 动画。
 - 本地 WAV 已替换旧占位 OGG；当前战斗音效映射仍为近似匹配。
 - SLua `SETLIST` 的 `B` 是 50 项块号、`C` 是数量；提取器不能按标准 Lua 5.1 的字段顺序解释。
 
@@ -39,7 +40,7 @@
 
 ## 尚未完成
 
-- 12 张地图的精确背景 PNG、英雄头像/立绘。
+- 12 张地图的精确背景 PNG。
 - `DMG`、英雄持续伤害、暴击和 `DRGE` 溅射。
 - 1800 关平衡模拟与鸿蒙实机视觉验证。
 

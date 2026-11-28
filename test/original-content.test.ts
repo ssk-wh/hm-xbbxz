@@ -50,6 +50,14 @@ test('ships the verified sixteen chapters and original roster', () => {
   assert.ok(skills.every((skill) => existsSync(`entry/src/main/resources/rawfile/${skill.asset}`)));
 });
 
+test('ships distinct original battle artwork for every hero', () => {
+  assert.equal(new Set(heroDefinitions.map((hero) => hero.asset)).size, 24);
+  for (const hero of heroDefinitions) {
+    assert.equal(hero.asset, `game_assets/heroes/hero_${hero.sourceId}.png`);
+    assert.ok(existsSync(`entry/src/main/resources/rawfile/${hero.asset}`), hero.asset);
+  }
+});
+
 test('expands mixed enemy sequences with original distance based timing', () => {
   const groups = levels[30].waves[0].groups;
   const motor = originalEnemies.find((enemy) => enemy.id === 5)!;
