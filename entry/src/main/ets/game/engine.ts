@@ -339,7 +339,7 @@ export class GameEngine {
       return false;
     }
     const slot = this.getSlot(tower.slotId);
-    const value = this.getSellValue(tower);
+    const value = this.getSellValue();
     this.gold += value;
     this.towers = this.towers.filter((item) => item.slotId !== tower.slotId);
     this.selectedSlotId = '';
