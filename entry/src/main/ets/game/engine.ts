@@ -1,0 +1,673 @@
+import {
+  BattleEvent,
+  BattlePhase,
+  BattleSnapshot,
+  DamageType,
+  Enemy,
+  EnemyDefinition,
+  LevelDefinition,
+  Point,
+  Projectile,
+  SkillDefinition,
+  SkillState,
+  SlotDefinition,
+  SpawnGroup,
+  Tower,
+  TowerDefinition,
+  VisualEffect,
+  WaveDefinition,
+} from './model';
+
+interface PendingSpawn {
+  time: number;
+  enemyId: string;
+}
+
+interface PathSegment {
+  start: Point;
+  end: Point;
+  length: number;
+  startDistance: number;
+}
+
+const PHYSICAL_ARMOR_FACTOR = 100;
+
+export class GameEngine {
+  readonly level: LevelDefinition;
+  readonly towerDefinitions: TowerDefinition[];
+  readonly enemyDefinitions: EnemyDefinition[];
+  readonly skills: SkillDefinition[];
+  readonly pathLength: number;
+
+  phase: BattlePhase = 'preparation';
+  gold: number;
+  lives: number;
+  waveIndex: number = -1;
+  elapsed: number = 0;
+  speed: number = 1;
+  selectedSlotId: string = '';
+  selectedBuildId: string = '';
+  enemies: Enemy[] = [];
+  towers: Tower[] = [];
+  projectiles: Projectile[] = [];
+  effects: VisualEffect[] = [];
+  skillStates: SkillState[] = [];
+
+  private readonly segments: PathSegment[] = [];
+  private readonly towerMap: Map<string, TowerDefinition> = new Map();
+  private readonly enemyMap: Map<string, EnemyDefinition> = new Map();
+  private pendingSpawns: PendingSpawn[] = [];
+  private spawnIndex: number = 0;
+  private nextEnemyId: number = 1;
+  private nextProjectileId: number = 1;
+  private nextEffectId: number = 1;
+  private hasteRemaining: number = 0;
+  private readonly onEvent?: (event: BattleEvent) => void;
+
+  constructor(
+    level: LevelDefinition,
+    towerDefinitions: TowerDefinition[],
+    enemyDefinitions: EnemyDefinition[],
+    skills: SkillDefinition[],
+    onEvent?: (event: BattleEvent) => void,
+  ) {
+    this.level = level;
+    this.towerDefinitions = towerDefinitions;
+    this.enemyDefinitions = enemyDefinitions;
+    this.skills = skills;
+    this.gold = level.startGold;
+    this.lives = level.startLives;
+    this.onEvent = onEvent;
+    this.skillStates = skills.map((skill) => ({
+      definitionId: skill.id,
+      cooldownRemaining: 0,
+    }));
+
+    for (const definition of towerDefinitions) {
+      this.towerMap.set(definition.id, definition);
+    }
+    for (const definition of enemyDefinitions) {
+      this.enemyMap.set(definition.id, definition);
+    }
+
+    let total = 0;
+    for (let index = 0; index < level.path.length - 1; index++) {
+      const start = level.path[index];
+      const end = level.path[index + 1];
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      this.segments.push({ start, end, length, startDistance: total });
+      total += length;
+    }
+    this.pathLength = total;
+  }
+
+  get currentWaveNumber(): number {
+    return this.waveIndex + 1;
+  }
+
+  get waveInProgress(): boolean {
+    return this.phase === 'running' || this.phase === 'paused';
+  }
+
+  get selectedTower(): Tower | undefined {
+    return this.towers.find((tower) => tower.slotId === this.selectedSlotId);
+  }
+
+  get selectedBuild(): TowerDefinition | undefined {
+    return this.towerMap.get(this.selectedBuildId);
+  }
+
+  getSnapshot(): BattleSnapshot {
+    return {
+      phase: this.phase,
+      gold: this.gold,
+      lives: this.lives,
+      waveIndex: this.waveIndex,
+      totalWaves: this.level.waves.length,
+      enemiesRemaining: this.enemies.length + (this.pendingSpawns.length - this.spawnIndex),
+      selectedSlotId: this.selectedSlotId,
+      selectedBuildId: this.selectedBuildId,
+      speed: this.speed,
+      elapsed: this.elapsed,
+    };
+  }
+
+  getSlot(slotId: string): SlotDefinition | undefined {
+    return this.level.slots.find((slot) => slot.id === slotId);
+  }
+
+  getTowerAt(slotId: string): Tower | undefined {
+    return this.towers.find((tower) => tower.slotId === slotId);
+  }
+
+  selectBuild(definitionId: string): void {
+    const definition = this.towerMap.get(definitionId);
+    if (!definition) {
+      return;
+    }
+    this.selectedBuildId = this.selectedBuildId === definitionId ? '' : definitionId;
+    this.selectedSlotId = '';
+  }
+
+  clearSelection(): void {
+    this.selectedBuildId = '';
+    this.selectedSlotId = '';
+  }
+
+  tapSlot(slotId: string): boolean {
+    const slot = this.getSlot(slotId);
+    if (!slot || this.phase === 'victory' || this.phase === 'defeat') {
+      return false;
+    }
+
+    const existing = this.getTowerAt(slotId);
+    if (existing) {
+      this.selectedSlotId = slotId;
+      this.selectedBuildId = '';
+      return true;
+    }
+
+    const definition = this.selectedBuild;
+    if (!definition || this.gold < definition.cost) {
+      this.selectedSlotId = '';
+      return false;
+    }
+
+    const tower = new Tower();
+    tower.slotId = slotId;
+    tower.definitionId = definition.id;
+    tower.investedGold = definition.cost;
+    this.towers.push(tower);
+    this.gold -= definition.cost;
+    this.selectedSlotId = '';
+    this.addEffect('build', slot.x, slot.y, 46, 0.35);
+    this.emit('build', slot.x, slot.y, definition.cost, definition.name);
+    return true;
+  }
+
+  startWave(): boolean {
+    if (this.phase !== 'preparation' || this.waveIndex >= this.level.waves.length - 1) {
+      return false;
+    }
+    this.waveIndex++;
+    const wave = this.level.waves[this.waveIndex];
+    this.pendingSpawns = this.createSpawnQueue(wave);
+    this.spawnIndex = 0;
+    this.elapsed = 0;
+    this.phase = 'running';
+    this.clearSelection();
+    this.emit('wave', 0, 0, this.waveIndex + 1, wave.name);
+    return true;
+  }
+
+  togglePause(): void {
+    if (this.phase === 'running') {
+      this.phase = 'paused';
+    } else if (this.phase === 'paused') {
+      this.phase = 'running';
+    }
+  }
+
+  setSpeed(speed: number): void {
+    if (speed === 1 || speed === 2) {
+      this.speed = speed;
+    }
+  }
+
+  getUpgradeCost(tower: Tower): number {
+    const definition = this.towerMap.get(tower.definitionId);
+    if (!definition || tower.level >= definition.maxLevel) {
+      return -1;
+    }
+    return definition.upgradeCosts[tower.level - 1] ?? -1;
+  }
+
+  upgradeSelected(): boolean {
+    const tower = this.selectedTower;
+    if (!tower) {
+      return false;
+    }
+    const cost = this.getUpgradeCost(tower);
+    if (cost < 0 || this.gold < cost) {
+      return false;
+    }
+    const slot = this.getSlot(tower.slotId);
+    tower.level++;
+    tower.investedGold += cost;
+    this.gold -= cost;
+    if (slot) {
+      this.addEffect('build', slot.x, slot.y, 56, 0.4);
+      this.emit('upgrade', slot.x, slot.y, tower.level, `Lv.${tower.level}`);
+    }
+    return true;
+  }
+
+  getSellValue(tower: Tower): number {
+    return Math.floor(tower.investedGold * 7 / 10);
+  }
+
+  sellSelected(): boolean {
+    const tower = this.selectedTower;
+    if (!tower) {
+      return false;
+    }
+    const slot = this.getSlot(tower.slotId);
+    const value = this.getSellValue(tower);
+    this.gold += value;
+    this.towers = this.towers.filter((item) => item.slotId !== tower.slotId);
+    this.selectedSlotId = '';
+    if (slot) {
+      this.addEffect('gold', slot.x, slot.y, 34, 0.55, `+${value}`);
+      this.emit('sell', slot.x, slot.y, value, `+${value}`);
+    }
+    return true;
+  }
+
+  castSkill(skillId: string, x?: number, y?: number): boolean {
+    if (this.phase !== 'running') {
+      return false;
+    }
+    const definition = this.skills.find((skill) => skill.id === skillId);
+    const state = this.skillStates.find((skill) => skill.definitionId === skillId);
+    if (!definition || !state || state.cooldownRemaining > 0) {
+      return false;
+    }
+
+    const targetX = x ?? this.level.width / 2;
+    const targetY = y ?? this.level.height / 2;
+    const affected = this.enemies.filter((enemy) => {
+      if (definition.radius <= 0) {
+        return true;
+      }
+      return Math.hypot(enemy.x - targetX, enemy.y - targetY) <= definition.radius;
+    });
+
+    if (definition.kind === 'damage') {
+      for (const enemy of affected) {
+        this.damageEnemy(enemy, definition.value, 'true', 1, 0);
+      }
+    } else if (definition.kind === 'stun') {
+      for (const enemy of affected) {
+        enemy.stunRemaining = Math.max(enemy.stunRemaining, definition.duration);
+      }
+    } else {
+      this.hasteRemaining = Math.max(this.hasteRemaining, definition.duration);
+    }
+
+    state.cooldownRemaining = definition.cooldown;
+    this.addEffect(
+      'skill',
+      definition.radius > 0 ? targetX : this.level.width / 2,
+      definition.radius > 0 ? targetY : this.level.height / 2,
+      definition.radius > 0 ? definition.radius : Math.max(this.level.width, this.level.height),
+      Math.max(0.35, definition.duration),
+    );
+    this.emit('skill', targetX, targetY, affected.length, definition.name);
+    this.removeDeadEnemies();
+    this.checkWaveComplete();
+    return true;
+  }
+
+  update(deltaSeconds: number): void {
+    if (this.phase !== 'running') {
+      return;
+    }
+    const dt = Math.min(Math.max(deltaSeconds, 0), 0.1) * this.speed;
+    if (dt <= 0) {
+      return;
+    }
+
+    this.elapsed += dt;
+    this.hasteRemaining = Math.max(0, this.hasteRemaining - dt);
+    for (const state of this.skillStates) {
+      state.cooldownRemaining = Math.max(0, state.cooldownRemaining - dt);
+    }
+
+    this.spawnDueEnemies();
+    this.updateEnemies(dt);
+    this.updateTowers(dt);
+    this.updateProjectiles(dt);
+    this.updateEffects(dt);
+    this.removeDeadEnemies();
+    this.checkWaveComplete();
+  }
+
+  private createSpawnQueue(wave: WaveDefinition): PendingSpawn[] {
+    const queue: PendingSpawn[] = [];
+    for (const group of wave.groups) {
+      this.appendGroup(queue, group);
+    }
+    queue.sort((left, right) => left.time - right.time);
+    return queue;
+  }
+
+  private appendGroup(queue: PendingSpawn[], group: SpawnGroup): void {
+    for (let index = 0; index < group.count; index++) {
+      queue.push({
+        enemyId: group.enemyId,
+        time: group.startTime + group.interval * index,
+      });
+    }
+  }
+
+  private spawnDueEnemies(): void {
+    while (
+      this.spawnIndex < this.pendingSpawns.length &&
+      this.pendingSpawns[this.spawnIndex].time <= this.elapsed
+    ) {
+      const pending = this.pendingSpawns[this.spawnIndex];
+      const definition = this.enemyMap.get(pending.enemyId);
+      if (definition && this.level.path.length > 0) {
+        const enemy = new Enemy(this.nextEnemyId++, definition, this.level.path[0]);
+        enemy.angle = this.segments.length > 0
+          ? Math.atan2(
+            this.segments[0].end.y - this.segments[0].start.y,
+            this.segments[0].end.x - this.segments[0].start.x,
+          )
+          : 0;
+        this.enemies.push(enemy);
+      }
+      this.spawnIndex++;
+    }
+  }
+
+  private updateEnemies(dt: number): void {
+    for (const enemy of this.enemies) {
+      if (!enemy.alive) {
+        continue;
+      }
+      enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+      enemy.stunRemaining = Math.max(0, enemy.stunRemaining - dt);
+      if (enemy.slowRemaining > 0) {
+        enemy.slowRemaining = Math.max(0, enemy.slowRemaining - dt);
+        if (enemy.slowRemaining === 0) {
+          enemy.slowRatio = 1;
+        }
+      }
+      if (enemy.stunRemaining > 0) {
+        continue;
+      }
+
+      const definition = this.enemyMap.get(enemy.definitionId);
+      if (!definition) {
+        continue;
+      }
+      let remainingDistance = definition.speed * enemy.slowRatio * dt;
+      while (remainingDistance > 0 && enemy.progress < this.pathLength) {
+        const segment = this.segments.find((item) => enemy.progress < item.startDistance + item.length);
+        if (!segment) {
+          enemy.progress = this.pathLength;
+          break;
+        }
+        const segmentEnd = segment.startDistance + segment.length;
+        const available = segmentEnd - enemy.progress;
+        const travel = Math.min(available, remainingDistance);
+        enemy.progress += travel;
+        remainingDistance -= travel;
+        const ratio = segment.length > 0 ? (enemy.progress - segment.startDistance) / segment.length : 1;
+        enemy.x = segment.start.x + (segment.end.x - segment.start.x) * ratio;
+        enemy.y = segment.start.y + (segment.end.y - segment.start.y) * ratio;
+        enemy.angle = Math.atan2(segment.end.y - segment.start.y, segment.end.x - segment.start.x);
+      }
+
+      if (enemy.progress >= this.pathLength) {
+        enemy.alive = false;
+        this.lives = Math.max(0, this.lives - definition.leakDamage);
+        this.addEffect('leak', enemy.x, enemy.y, 38, 0.55, `-${definition.leakDamage}`);
+        this.emit('leak', enemy.x, enemy.y, definition.leakDamage, '');
+        if (this.lives <= 0) {
+          this.phase = 'defeat';
+          this.emit('defeat', enemy.x, enemy.y, this.waveIndex + 1, '');
+          break;
+        }
+      }
+    }
+  }
+
+  private updateTowers(dt: number): void {
+    const hasteMultiplier = this.hasteRemaining > 0 ? 1.5 : 1;
+    for (const tower of this.towers) {
+      const definition = this.towerMap.get(tower.definitionId);
+      const slot = this.getSlot(tower.slotId);
+      if (!definition || !slot) {
+        continue;
+      }
+      tower.cooldown = Math.max(0, tower.cooldown - dt * hasteMultiplier);
+      tower.attackFlash = Math.max(0, tower.attackFlash - dt);
+      const target = this.findTarget(tower, definition, slot);
+      if (!target) {
+        tower.targetId = -1;
+        continue;
+      }
+      tower.targetId = target.id;
+      tower.angle = Math.atan2(target.y - slot.y, target.x - slot.x);
+      if (tower.cooldown > 0) {
+        continue;
+      }
+
+      const projectile = new Projectile();
+      projectile.id = this.nextProjectileId++;
+      projectile.towerSlotId = tower.slotId;
+      projectile.targetId = target.id;
+      projectile.x = slot.x;
+      projectile.y = slot.y;
+      projectile.previousX = slot.x;
+      projectile.previousY = slot.y;
+      projectile.speed = definition.projectileSpeed;
+      projectile.damage = this.getTowerDamage(definition, tower.level);
+      projectile.damageType = definition.damageType;
+      projectile.splashRadius = definition.splashRadius;
+      projectile.slowRatio = definition.slowRatio;
+      projectile.slowDuration = definition.slowDuration;
+      this.projectiles.push(projectile);
+      tower.cooldown = definition.attackInterval;
+      tower.attackFlash = 0.12;
+      this.emit('shoot', slot.x, slot.y, tower.level, definition.id);
+    }
+  }
+
+  private findTarget(tower: Tower, definition: TowerDefinition, slot: SlotDefinition): Enemy | undefined {
+    const range = this.getTowerRange(definition, tower.level);
+    let best: Enemy | undefined;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (const enemy of this.enemies) {
+      if (!enemy.alive) {
+        continue;
+      }
+      const enemyDefinition = this.enemyMap.get(enemy.definitionId);
+      if (!enemyDefinition || (enemyDefinition.flying && !definition.targetsFlying)) {
+        continue;
+      }
+      const distance = Math.hypot(enemy.x - slot.x, enemy.y - slot.y);
+      if (distance > range) {
+        continue;
+      }
+      let score = enemy.progress;
+      if (definition.targetMode === 'strong') {
+        score = enemy.hp;
+      } else if (definition.targetMode === 'near') {
+        score = -distance;
+      }
+      if (score > bestScore) {
+        best = enemy;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  private getTowerDamage(definition: TowerDefinition, level: number): number {
+    let damage = definition.damage;
+    for (let index = 0; index < level - 1; index++) {
+      damage += definition.damageGrowth[index] ?? 0;
+    }
+    return damage;
+  }
+
+  private getTowerRange(definition: TowerDefinition, level: number): number {
+    let range = definition.range;
+    for (let index = 0; index < level - 1; index++) {
+      range += definition.rangeGrowth[index] ?? 0;
+    }
+    return range;
+  }
+
+  private updateProjectiles(dt: number): void {
+    for (const projectile of this.projectiles) {
+      if (!projectile.alive) {
+        continue;
+      }
+      projectile.previousX = projectile.x;
+      projectile.previousY = projectile.y;
+      let target = this.enemies.find((enemy) => enemy.id === projectile.targetId && enemy.alive);
+      if (!target) {
+        const nearest = this.findNearestEnemy(projectile.previousX, projectile.previousY);
+        if (!nearest) {
+          projectile.alive = false;
+          continue;
+        }
+        target = nearest;
+        projectile.targetId = target.id;
+      }
+
+      const dx = target.x - projectile.x;
+      const dy = target.y - projectile.y;
+      const distance = Math.hypot(dx, dy);
+      const travel = projectile.speed * dt;
+      if (distance <= travel || distance <= 1) {
+        projectile.x = target.x;
+        projectile.y = target.y;
+        projectile.alive = false;
+        this.impactProjectile(projectile, target);
+      } else {
+        projectile.x += (dx / distance) * travel;
+        projectile.y += (dy / distance) * travel;
+      }
+    }
+    this.projectiles = this.projectiles.filter((projectile) => projectile.alive);
+  }
+
+  private findNearestEnemy(x: number, y: number): Enemy | undefined {
+    let nearest: Enemy | undefined;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const enemy of this.enemies) {
+      if (!enemy.alive) {
+        continue;
+      }
+      const distance = Math.hypot(enemy.x - x, enemy.y - y);
+      if (distance < nearestDistance) {
+        nearest = enemy;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
+  }
+
+  private impactProjectile(projectile: Projectile, target: Enemy): void {
+    const victims = projectile.splashRadius > 0
+      ? this.enemies.filter(
+        (enemy) => enemy.alive && Math.hypot(enemy.x - target.x, enemy.y - target.y) <= projectile.splashRadius,
+      )
+      : [target];
+    for (const enemy of victims) {
+      this.damageEnemy(
+        enemy,
+        projectile.damage,
+        projectile.damageType,
+        projectile.slowRatio,
+        projectile.slowDuration,
+      );
+    }
+    this.addEffect(
+      projectile.splashRadius > 0 ? 'explosion' : 'hit',
+      target.x,
+      target.y,
+      projectile.splashRadius > 0 ? projectile.splashRadius : 18,
+      projectile.splashRadius > 0 ? 0.35 : 0.16,
+    );
+    this.emit('hit', target.x, target.y, projectile.damage, '');
+  }
+
+  private damageEnemy(
+    enemy: Enemy,
+    amount: number,
+    damageType: DamageType,
+    slowRatio: number,
+    slowDuration: number,
+  ): void {
+    if (!enemy.alive) {
+      return;
+    }
+    const definition = this.enemyMap.get(enemy.definitionId);
+    let damage = amount;
+    if (definition && damageType === 'physical') {
+      damage *= PHYSICAL_ARMOR_FACTOR / (PHYSICAL_ARMOR_FACTOR + Math.max(0, definition.armor));
+    } else if (definition && damageType === 'magic') {
+      damage *= PHYSICAL_ARMOR_FACTOR / (PHYSICAL_ARMOR_FACTOR + Math.max(0, definition.magicResist));
+    }
+    enemy.hp -= damage;
+    enemy.hitFlash = 0.1;
+    if (slowDuration > 0 && slowRatio < enemy.slowRatio) {
+      enemy.slowRatio = slowRatio;
+      enemy.slowRemaining = Math.max(enemy.slowRemaining, slowDuration);
+    }
+    if (enemy.hp <= 0) {
+      enemy.alive = false;
+      if (definition) {
+        this.gold += definition.reward;
+        this.addEffect('gold', enemy.x, enemy.y, 26, 0.55, `+${definition.reward}`);
+        this.emit('kill', enemy.x, enemy.y, definition.reward, definition.id);
+      }
+    }
+  }
+
+  private removeDeadEnemies(): void {
+    this.enemies = this.enemies.filter((enemy) => enemy.alive);
+  }
+
+  private updateEffects(dt: number): void {
+    for (const effect of this.effects) {
+      effect.remaining = Math.max(0, effect.remaining - dt);
+    }
+    this.effects = this.effects.filter((effect) => effect.remaining > 0);
+  }
+
+  private checkWaveComplete(): void {
+    if (this.phase !== 'running' || this.spawnIndex < this.pendingSpawns.length || this.enemies.length > 0) {
+      return;
+    }
+    const wave = this.level.waves[this.waveIndex];
+    this.gold += wave.clearReward;
+    if (this.waveIndex >= this.level.waves.length - 1) {
+      this.phase = 'victory';
+      this.emit('victory', this.level.width / 2, this.level.height / 2, this.gold, '');
+    } else {
+      this.phase = 'preparation';
+      this.emit('wave', 0, 0, this.waveIndex + 2, 'ready');
+    }
+  }
+
+  private addEffect(
+    kind: VisualEffect['kind'],
+    x: number,
+    y: number,
+    radius: number,
+    duration: number,
+    text: string = '',
+  ): void {
+    this.effects.push({
+      id: this.nextEffectId++,
+      kind,
+      x,
+      y,
+      radius,
+      remaining: duration,
+      duration,
+      text,
+    });
+  }
+
+  private emit(kind: BattleEvent['kind'], x: number, y: number, value: number, text: string): void {
+    this.onEvent?.({ kind, x, y, value, text });
+  }
+}
