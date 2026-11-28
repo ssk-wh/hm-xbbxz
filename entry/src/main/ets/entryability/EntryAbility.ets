@@ -12,13 +12,13 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
-    windowStage.loadContent('pages/Index', (err) => {
+    windowStage.loadContent('pages/Loading', (err) => {
       if (err.code) {
-        hilog.error(DOMAIN, TAG, 'Failed to load pages/Index. code=%{public}d message=%{public}s',
+        hilog.error(DOMAIN, TAG, 'Failed to load pages/Loading. code=%{public}d message=%{public}s',
           err.code, err.message);
         return;
       }
-      hilog.info(DOMAIN, TAG, 'pages/Index loaded.');
+      hilog.info(DOMAIN, TAG, 'pages/Loading loaded.');
     });
   }
 

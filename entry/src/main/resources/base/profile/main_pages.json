@@ -1,6 +1,8 @@
 {
   "src": [
+    "pages/Loading",
     "pages/Index",
+    "pages/WorldMap",
     "pages/Battle"
   ]
 }

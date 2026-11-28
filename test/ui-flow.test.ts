@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import { heroDefinitions, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
+import { UI_ROOT, WORLD_CHAPTER_ART, WORLD_NODES, heroPortrait, uiScale, worldNodeRect } from '../entry/src/main/ets/ui/uiLayout';
+
+const RAW = 'entry/src/main/resources/rawfile';
+
+test('registers the original loading entrance world map and battle flow', () => {
+  const pages = JSON.parse(readFileSync('entry/src/main/resources/base/profile/main_pages.json', 'utf8'));
+  assert.deepEqual(pages.src, ['pages/Loading', 'pages/Index', 'pages/WorldMap', 'pages/Battle']);
+  const ability = readFileSync('entry/src/main/ets/entryability/EntryAbility.ets', 'utf8');
+  assert.match(ability, /loadContent\('pages\/Loading'/);
+  const loading = readFileSync('entry/src/main/ets/pages/Loading.ets', 'utf8');
+  assert.match(loading, /loadingbg_ovs_cn\/loading_bg[.]png/);
+  assert.match(loading, /replaceUrl\(\{ url: 'pages\/Index' \}\)/);
+  const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
+  assert.match(entrance, /button_construct[.]png/);
+  assert.match(entrance, /url: 'pages\/WorldMap'/);
+  assert.match(entrance, /url: 'pages\/Battle'/);
+  const map = readFileSync('entry/src/main/ets/pages/WorldMap.ets', 'utf8');
+  assert.match(map, /AppStorage[.]set\('worldChapter'/);
+  assert.match(map, /router[.]back\(\)/);
+});
+
+test('uses recovered world map node geometry and chapter artwork', () => {
+  assert.equal(WORLD_NODES.length, 16);
+  assert.deepEqual(WORLD_NODES[0], { x: -62.8, y: -396 });
+  assert.deepEqual(WORLD_NODES[15], { x: 213.2, y: 447.1 });
+  assert.equal(WORLD_CHAPTER_ART.length, 5);
+  for (const art of WORLD_CHAPTER_ART) {
+    assert.ok(existsSync(`${RAW}/${UI_ROOT}/ui/window/worldmap/${art}`));
+  }
+  assert.deepEqual(worldNodeRect(0), { x: -104.8, y: -438, width: 84, height: 84 });
+});
+
+test('keeps all original entrance portraits available with the correct hero mapping', () => {
+  assert.equal(heroPortrait('hero_11'), `${UI_ROOT}/ui/icon/record/active/12.png`);
+  assert.equal(heroPortrait('hero_12'), `${UI_ROOT}/ui/icon/record/active/11.png`);
+  assert.equal(heroPortrait('hero_7006'), `${UI_ROOT}/ui/icon/record/active/monkey_6.png`);
+  assert.equal(heroPortrait('hero_8001'), `${UI_ROOT}/ui/icon/record/active/peng_1.png`);
+  assert.equal(new Set(heroDefinitions.map((hero) => heroPortrait(hero.id))).size, 24);
+  for (const hero of heroDefinitions) {
+    assert.ok(existsSync(`${RAW}/${heroPortrait(hero.id)}`), heroPortrait(hero.id));
+  }
+  for (const item of [...skills, ...towerDefinitions]) {
+    assert.ok(existsSync(`${RAW}/${item.asset}`), item.asset);
+  }
+});
+
+test('scales the recovered 750 by 1334 canvas without distortion', () => {
+  assert.equal(uiScale(750, 1334, 1), 1);
+  assert.equal(uiScale(1500, 2668, 2), 1);
+  assert.ok(Math.abs(uiScale(360, 800, 3) - 0.16) < 0.000001);
+  assert.equal(uiScale(10, 10, 1), 0.1);
+});
