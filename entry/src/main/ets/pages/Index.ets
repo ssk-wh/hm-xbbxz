@@ -68,7 +68,7 @@ struct Index {
         .width('100%')
         .margin({ left: 24, bottom: 8 })
 
-      Scroll(ScrollDirection.Horizontal) {
+      Scroll() {
         Row() {
           ForEach(heroDefinitions, (hero: HeroDefinition) => {
             Text(hero.name)
@@ -84,6 +84,7 @@ struct Index {
         }
         .padding({ left: 20 })
       }
+      .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
       .width('100%')
 

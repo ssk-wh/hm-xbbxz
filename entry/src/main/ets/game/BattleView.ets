@@ -231,7 +231,7 @@ export struct BattleView {
   @Builder
   private buildPreparationBar() {
     Column() {
-      Scroll(ScrollDirection.Horizontal) {
+      Scroll() {
         Row() {
           ForEach(this.towerDefinitions, (item: TowerDefinition) => {
             Column() {
@@ -257,6 +257,7 @@ export struct BattleView {
           }, (item: TowerDefinition) => item.id)
         }
       }
+      .scrollable(ScrollDirection.Horizontal)
       .scrollBar(BarState.Off)
       .width('70%')
 
