@@ -1,0 +1,607 @@
+{
+  "heroId": "hero_8006",
+  "fps": 15,
+  "frameSize": 256,
+  "anchor": {
+    "x": 138.60659866954236,
+    "y": 67.50120625295257
+  },
+  "drawScale": {
+    "x": 0.9375000000000001,
+    "y": 1.0
+  },
+  "particles": {
+    "affectedFrames": 76,
+    "particleDraws": 315,
+    "emitterCount": 2,
+    "droppedParticles": 54,
+    "warnings": [
+      "hero_penguin06/turret/penguin05/Bip001/Bip001 Pelvis/Bip001 Spine/Bip001 Spine1/changtai_hero_penguin06/eff/Particle System (1): anisotropic emitter scale approximated per axis",
+      "hero_penguin06/turret/penguin05/Bip001/Bip001 Pelvis/Bip001 Spine/Bip001 Spine1/changtai_hero_penguin06/eff/Particle System (1): randomSeed=0 replaced with stable path-derived seed",
+      "hero_penguin06/turret/penguin05/Bip001/Bip001 Pelvis/Bip001 Spine/Bip001 Spine1/changtai_hero_penguin06/eff/Particle System: Edge shape direction/volume analytically approximated",
+      "hero_penguin06/turret/penguin05/Bip001/Bip001 Pelvis/Bip001 Spine/Bip001 Spine1/changtai_hero_penguin06/eff/Particle System: Noise uses deterministic value noise, not Unity Perlin; remap/quality approximated",
+      "hero_penguin06/turret/penguin05/Bip001/Bip001 Pelvis/Bip001 Spine/Bip001 Spine1/changtai_hero_penguin06/eff/Particle System: randomSeed=0 replaced with stable path-derived seed",
+      "hero_penguin06/turret/penguin05/Bip001/Bip001 Pelvis/Bip001 Spine/Bip001 Spine1/changtai_hero_penguin06/eff/Particle System: velocity/orbital/radial curves integrated as approximate increments",
+      "maxParticles cap dropped 17 simulated particles",
+      "maxParticles cap dropped 20 simulated particles",
+      "prewarm simulated over lengthInSec at 1/60s with the first animation pose before clip start",
+      "simulationSpace absent in Unity 2018 typetree; particles simulated in world space"
+    ],
+    "byState": {
+      "idle": {
+        "affectedFrames": 41,
+        "totalFrames": 41,
+        "particleDraws": 186
+      },
+      "attack": {
+        "affectedFrames": 19,
+        "totalFrames": 20,
+        "particleDraws": 32
+      },
+      "fall": {
+        "affectedFrames": 16,
+        "totalFrames": 16,
+        "particleDraws": 97
+      }
+    }
+  },
+  "clips": {
+    "idle": {
+      "duration": 2.7333333492279053,
+      "loop": true,
+      "frames": [
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 0,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 256,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 512,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 768,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1024,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1280,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1536,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1792,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 0,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 256,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 512,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 768,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1024,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1280,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1536,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1792,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 0,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 256,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 512,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 768,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1024,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1280,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1536,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1792,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 0,
+          "y": 768,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 256,
+          "y": 768,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 512,
+          "y": 768,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 768,
+          "y": 768,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1024,
+          "y": 768,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1280,
+          "y": 768,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1536,
+          "y": 768,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1792,
+          "y": 768,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 0,
+          "y": 1024,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 256,
+          "y": 1024,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 512,
+          "y": 1024,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 768,
+          "y": 1024,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1024,
+          "y": 1024,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1280,
+          "y": 1024,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1536,
+          "y": 1024,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 1792,
+          "y": 1024,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/idle.png",
+          "x": 0,
+          "y": 1280,
+          "width": 256,
+          "height": 256
+        }
+      ]
+    },
+    "attack": {
+      "duration": 1.3333333730697632,
+      "loop": false,
+      "frames": [
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 0,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 256,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 512,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 768,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 1024,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 1280,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 1536,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 1792,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 0,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 256,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 512,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 768,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 1024,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 1280,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 1536,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 1792,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 0,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 256,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 512,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/attack.png",
+          "x": 768,
+          "y": 512,
+          "width": 256,
+          "height": 256
+        }
+      ]
+    },
+    "fall": {
+      "duration": 1.0666667222976685,
+      "loop": false,
+      "frames": [
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 0,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 256,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 512,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 768,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 1024,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 1280,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 1536,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 1792,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 0,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 256,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 512,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 768,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 1024,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 1280,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 1536,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        },
+        {
+          "atlas": "game_assets/hero_battle_animations/hero_8006/fall.png",
+          "x": 1792,
+          "y": 256,
+          "width": 256,
+          "height": 256
+        }
+      ]
+    }
+  }
+}

@@ -30,6 +30,8 @@
 - 英雄放置原值为 `localScale=1.35`、根部 `air_pos.y=18`。CPU 蒙皮使用 `skin = inverse(meshWorld) * boneWorld * bindPose`，法线用 `inverse(skin[:3,:3]).T`；最终顶点再乘 `meshWorld`。相机为 maps 1–11 ortho size 70、map 12 size 75 的等距正交相机。导出器必须按当前 Animator 的模型子树选择 SkinnedMeshRenderer，不能取 bundle 内第一个渲染器。
 - 24 套 UI Spine 已离线烘为 950 张 RGBA PNG，位于 `game_assets/hero_animations/hero_<sourceId>/`，15 fps、最长边 192 px、共 33.16 MiB；主界面当前英雄与英雄选择面板已用 `ImageAnimator` 接入，未选中项保留静态原版头像，显示尺寸按帧宽高比缩放。
 - 战斗图集运行时契约：`game_assets/hero_battle_animations/hero_<sourceId>/hero_<sourceId>.json` 引用同目录 `idle/attack/fall.png`；只加载当前英雄，切页释放全部位图。`idle` 循环，`attack` 播放一次后回待机，`fall` 保持末帧；准备和战斗阶段更新，暂停及结算阶段冻结，战斗 2× 速同步缩放动画增量。清单或图集缺失时回退到原版战斗立绘。
+- 24 套战斗英雄图集已正式接入：72 张 RGBA atlas + 24 份清单，共 96 文件、4,987,202 字节；15 fps，23 套使用 192 px 帧，企鹅06因边界检测使用 256 px。22 个有粒子的英雄共合成 135 个可见发射器、1,481 个受影响帧；猫05和猴子04原版无粒子。粒子使用 31 张原版纹理和 5 个原版 renderMesh，Noise、MaskFlash、Cone/Edge、prewarm 与 `maxParticles` 截断为离线近似，详情和警告保存在各清单 `particles` 字段。
+- 猫02的 `fall/prepare` 各有 10 条无法解析到当前模型的 path 曲线，但数值均为常量绑定姿态，不产生位移；其余 22 英雄四状态路径全部匹配。正式三状态图集已通过放大预览检查。
 - 12 张原版地图背景位于 `game_assets/maps/`，由新版 APK `scene_old.450580014` 的原生场景网格、材质、纹理和正交相机静态渲染为 960×540 RGBA；1–11 按 `prop_map` 映射到 16 章，12 为春节场景资源。现有 1/3/5 与旧提取结果逐像素一致；静态光照为近似值，未包含运行时粒子、水效和动态动画。
 - 本地 WAV 已替换旧占位 OGG；当前战斗音效映射仍为近似匹配。
 - SLua `SETLIST` 的 `B` 是 50 项块号、`C` 是数量；提取器不能按标准 Lua 5.1 的字段顺序解释。
@@ -62,7 +64,6 @@
 
 ## 尚未完成
 
-- 原版 3D 战斗英雄图集与粒子效果：骨架/AOC/CPU 蒙皮管线已打通，正在完成 24 英雄批量离线打包；运行时懒加载已接入但尚未随完整资源验证。
 - 地图运行时粒子、水效、动态光照与春节活动场景。
 - 1800 关平衡模拟与鸿蒙实机视觉验证。
 
@@ -72,4 +73,5 @@
 - 产物：`harmonyos-build-logs`、`harmonyos-hap-debug`、`harmonyos-app-debug`。
 - 用完整 SHA 查询公开 run；artifact 下载要求登录时不绕过认证。
 - 提交 `571086d0e7119a05c8e68f1a04cb217fc2c32b01` 的 run `46180573722` 已成功生成 HAP/APP；Windows CLI `5.1.0.849` 本地 HAP 构建同样通过。编译通过不代表鸿蒙实机视觉一致。
+- 24 英雄正式图集接入后，`npx --yes tsx --test test/*.test.ts` 共 53 项通过；本地 CLI `5.1.0.849` 的 HAP/APP debug 构建成功，HAP 为 62,475,172 字节。`hdc list targets` 无设备，尚未做鸿蒙实机视觉验证。
 - 预览元数据放仓库外 `D:\my_projects\xbbxz\preview\run-<id>`。
