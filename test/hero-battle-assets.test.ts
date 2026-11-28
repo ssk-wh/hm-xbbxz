@@ -37,6 +37,7 @@ interface ManifestRecord {
     emitterCount: number;
     droppedParticles: number;
     warnings: string[];
+    byState: Record<string, { affectedFrames: number; totalFrames: number; particleDraws: number }>;
   };
   clips: Record<string, ClipRecord>;
 }
@@ -74,6 +75,9 @@ test('ships bounded battle animation atlases for all 24 original heroes', () => 
       assert.ok(manifest.particles.emitterCount > 0, `${hero} particle emitters are missing`);
       assert.ok(manifest.particles.affectedFrames > 0, `${hero} particle frames are missing`);
       assert.ok(manifest.particles.particleDraws > 0, `${hero} particle draws are missing`);
+      if (heroId === 11) {
+        assert.ok(manifest.particles.byState.attack.affectedFrames > 0, `${hero} attack burst particles are missing`);
+      }
     }
 
     for (const state of ['idle', 'attack', 'fall']) {
