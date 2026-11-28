@@ -15,6 +15,8 @@
 - `entry/src/main/ets/game/renderer.ets`：Canvas 地图、单位和弹道绘制。
 - `entry/src/main/ets/game/heroAnimationClock.ts`：可测试的待机/攻击/倒地图集播放时钟。
 - `entry/src/main/ets/game/heroAnimation.ets`：按当前英雄懒加载、绘制和释放战斗图集。
+- `entry/src/main/ets/game/towerAnimationClock.ts`：可测试的炮塔方向、预警、攻击与待机播放时钟。
+- `entry/src/main/ets/game/towerAnimation.ets`：按炮塔模型懒加载、绘制和释放方向动画图集。
 - `entry/src/main/ets/pages/`：启动后的页面与导航。
 - `test/engine.test.ts`、`test/original-content.test.ts`：核心回归测试。
 
@@ -31,6 +33,9 @@
 - 24 套 UI Spine 已离线烘为 950 张 RGBA PNG，位于 `game_assets/hero_animations/hero_<sourceId>/`，15 fps、最长边 192 px、共 33.16 MiB；主界面当前英雄与英雄选择面板已用 `ImageAnimator` 接入，未选中项保留静态原版头像，显示尺寸按帧宽高比缩放。
 - 战斗图集运行时契约：`game_assets/hero_battle_animations/hero_<sourceId>/hero_<sourceId>.json` 引用同目录 `idle/attack/fall.png`；只加载当前英雄，切页释放全部位图。`idle` 循环，`attack` 播放一次后回待机，`fall` 保持末帧；准备和战斗阶段更新，暂停及结算阶段冻结，战斗 2× 速同步缩放动画增量。清单或图集缺失时回退到原版战斗立绘。
 - 24 套战斗英雄图集已正式接入：72 张 RGBA atlas + 24 份清单，共 96 文件、4,987,202 字节；15 fps，23 套使用 192 px 帧，企鹅06因边界检测使用 256 px。22 个有粒子的英雄共合成 135 个可见发射器、1,481 个受影响帧；猫05和猴子04原版无粒子。粒子使用 31 张原版纹理和 5 个原版 renderMesh，Noise、MaskFlash、Cone/Edge、prewarm 与 `maxParticles` 截断为离线近似，详情和警告保存在各清单 `particles` 字段。
+- 炮塔必须使用新版 APK 的 `assets/bundle/res_tower.835676363`（SHA-256 `4ace1ddebff50f48a9dab9b7eba9311e1468bbca97533ca02db393e0008872b3`）与 `res_tower2.4278211076`（SHA-256 `b7289de0516d3d75836f65b9c4148a10a2331b470a8467535260d8a53dac26ec`），不能使用旧 OBB。两包共 66 个 Animator、40 个 AOC、40 个 Avatar；24 个基础炮塔、12 个 `s/s1/s2` 皮肤覆盖模型与 4 个额外 `s2_2` 变体。根模型名为 `tower_<系列>_<等级>`，源 ID 为 1–6、11–16、21–26、31–36。
+- 炮塔共享 `ACTower` AnimatorController；运行时根旋转为 Euler `(0,90,0)`，初始炮管为 Euler `(0,290,0)`，有 Gunsight 的炮管以 `2.5π` 弧度/秒转向。`AttackWarn=1` 仅 IDs 32/35/36，驱动 `attacking` 预警链；固定炮管 IDs 3/14/34；连续射击或激光路径 IDs 1/3/4/6/32/35 不逐次播放 `attack`。`AtkDelay` 按 `floor(值×1000)` 毫秒延迟生成弹丸，不叠加到攻击冷却。
+- 炮塔动画运行时契约：`game_assets/tower_battle_animations/tower_<sourceId>/tower_<sourceId>.json`，按方向引用同目录图集；状态为 `idle`、`prepare`、`attack`。只加载实际放置的炮塔模型，每座炮塔独立计时；准备和战斗阶段更新，暂停及结算冻结，2× 速同步缩放增量。预警仅在有目标时循环，攻击由真实开火脉冲触发，失去目标立即回待机；固定炮管和丢失目标回到首个正面方向。清单或图集缺失时回退到原版静态炮塔图。正式方向图集尚未生成，不能把静态预览当作 3D 动画交付。
 - 猫02的 `fall/prepare` 各有 10 条无法解析到当前模型的 path 曲线，但数值均为常量绑定姿态，不产生位移；其余 22 英雄四状态路径全部匹配。正式三状态图集已通过放大预览检查。
 - 12 张原版地图背景位于 `game_assets/maps/`，由新版 APK `scene_old.450580014` 的原生场景网格、材质、纹理和正交相机静态渲染为 960×540 RGBA；1–11 按 `prop_map` 映射到 16 章，12 为春节场景资源。现有 1/3/5 与旧提取结果逐像素一致；静态光照为近似值，未包含运行时粒子、水效和动态动画。
 - 本地 WAV 已替换旧占位 OGG；当前战斗音效映射仍为近似匹配。
@@ -64,6 +69,8 @@
 
 ## 尚未完成
 
+- 24 个炮塔的正式 3D 方向图集、材质/动画视觉校准与炮塔粒子；当前仅完成运行时管线，真实资源缺失时使用静态回退。
+- 敌人 3D 模型与动画、原版弹丸/命中/爆炸/技能特效。
 - 地图运行时粒子、水效、动态光照与春节活动场景。
 - 1800 关平衡模拟与鸿蒙实机视觉验证。
 
@@ -74,4 +81,5 @@
 - 用完整 SHA 查询公开 run；artifact 下载要求登录时不绕过认证。
 - 提交 `571086d0e7119a05c8e68f1a04cb217fc2c32b01` 的 run `46180573722` 已成功生成 HAP/APP；Windows CLI `5.1.0.849` 本地 HAP 构建同样通过。编译通过不代表鸿蒙实机视觉一致。
 - 24 英雄正式图集接入后，`npx --yes tsx --test test/*.test.ts` 共 53 项通过；本地 CLI `5.1.0.849` 的 HAP/APP debug 构建成功，HAP 为 62,475,172 字节。`hdc list targets` 无设备，尚未做鸿蒙实机视觉验证。
+- 炮塔动画运行时与 `AtkDelay` 接入后（提交 `31a5e7d`、`b394000`），全部 62 项测试通过，本地 CLI `5.1.0.849` HAP debug 构建成功；这不代表炮塔 3D 资源或实机视觉已经完成。
 - 预览元数据放仓库外 `D:\my_projects\xbbxz\preview\run-<id>`。
