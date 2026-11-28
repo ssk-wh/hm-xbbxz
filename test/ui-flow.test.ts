@@ -59,6 +59,48 @@ test('uses ArkTS supported component state and builder syntax', () => {
   assert.match(entrance, /[.]rotate\(\{ angle: 180 \}\)/);
 });
 
+test('builds every battle HUD section from recovered artwork', () => {
+  const assets = [
+    'ui/window/upgrade/button_actived.png',
+    'ui/window/upgrade/button_close.png',
+    'ui/window/upgrade/button_master.png',
+    'ui/window/upgrade/tower_expert_bg.png',
+    'ui/window/upgrade/tower_shadow.png',
+    'ui/window/entrance/map_button_bg2.png',
+    'ui/window/entrance/icon_coin.png',
+    'ui/window/entrance/hp_red.png',
+    'ui/window/entrance/button_menu.png',
+    'ui/window/skill/skill_button_bg_new.png',
+    'ui/window/skill/skill_progress_bg.png',
+    'ui/window/skill/skill_progress_bar.png',
+    'ui/window/level/hint_normal_bg.png',
+    'ui/window/level/hint_pass_bg.png',
+    'ui/window/level/hint_pass_title.png',
+    'ui/window/level/hint_pass_wing.png',
+    'ui/window/level/hint_pass_flag.png',
+    'ui/window/level/hint_fail_bg.png',
+    'ui/window/level/hint_fail_title.png',
+    'ui/window/level/hint_fail_wing.png',
+    'ui/window/level/hint_fail_flag.png',
+    'ui/window/worldmap/star.png',
+  ];
+  for (const asset of assets) {
+    assert.ok(existsSync(`${RAW}/${UI_ROOT}/${asset}`), asset);
+  }
+  const battle = readFileSync('entry/src/main/ets/game/BattleView.ets', 'utf8');
+  for (const builder of ['buildTopBar', 'buildPreparationBar', 'buildSkillBar', 'buildTowerPanel', 'buildPauseOverlay', 'buildResultOverlay']) {
+    assert.match(battle, new RegExp(`private ${builder}\\(\\)`));
+  }
+  assert.match(battle, /@State (?:private )?uiFactor: number/);
+  assert.match(battle, /engine[.]startWave\(\)/);
+  assert.match(battle, /engine[.]castSkill\(skill[.]id\)/);
+  assert.match(battle, /engine[.]sellSelected\(\)/);
+  assert.match(battle, /resultStars/);
+  assert.match(battle, /HitTestMode[.]Transparent/);
+  assert.doesNotMatch(battle, /Button\('开始战斗'\)/);
+  assert.doesNotMatch(battle, /[.]onClick\(\(\) => \{\s*(?:const|let|var)\s/);
+});
+
 test('scales the recovered 750 by 1334 canvas without distortion', () => {
   assert.equal(uiScale(750, 1334, 1), 1);
   assert.equal(uiScale(1500, 2668, 2), 1);
