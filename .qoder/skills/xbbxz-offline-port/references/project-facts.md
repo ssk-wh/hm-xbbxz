@@ -23,6 +23,7 @@
 - 旧 OBB 地图数据：`.tmp\obb\assets\bundle\res_map.1558643918` 与 `scene_*. *` bundle；按真实 MapData 结构解析，不用固定偏移 64。
 - 已接入 rawfile 资源位于 `entry/src/main/resources/rawfile/game_assets/`；动态 `$rawfile` 路径已通过 CI。
 - 本地 WAV 已替换旧占位 OGG；当前战斗音效映射仍为近似匹配。
+- SLua `SETLIST` 的 `B` 是 50 项块号、`C` 是数量；提取器不能按标准 Lua 5.1 的字段顺序解释。
 
 ## 已恢复公式
 
@@ -31,13 +32,13 @@
 - 英雄攻击间隔：优先 `AtkDelay`，为 0 时回退 `attackFrequency * 0.1`。
 - 普通敌人没有原表护甲/魔抗字段，不使用虚构减伤；Boss 按 `enemy.type === 1`。
 - 范围技能以首个敌人为中心，按最大生命值和 Boss 比例结算。
-- 连续出兵字符：`a/b/c/d` 对应 `monsterIds[1..4]`，`s` 对应 `bossId`；普通怪间隔为 `(6 + 前半径 + 当前半径) / 前速度`。
-- 新存档初始金币 25；空格部署、升级、合并不扣金币，出售为 `ceil(Cost / 2)`；击杀奖励受 `Gain` 影响。
+- 连续出兵字符：`a/b/c/d` 对应 `monsterIds[0..3]`，`s` 对应 `bossId`；首只时间为 0，普通怪间隔为 `(6 + 前半径 + 当前半径) / 前速度`，`s` 不更新前半径和速度。
+- 新存档初始金币 25；炮塔部署、升级、合并不扣金币，出售为 `ceil(Cost / 2)`；击杀奖励受 `Gain` 影响。
 
 ## 尚未完成
 
 - 12 张地图的精确背景 PNG、英雄头像/立绘。
-- 完整敌人 HP 拼接、`VALUE_LV_UP`、经济与连续出兵接入。
+- 完整敌人 HP 拼接与 `VALUE_LV_UP`。
 - `DMG`、英雄持续伤害、暴击和 `DRGE` 溅射。
 - 1800 关平衡模拟与鸿蒙实机视觉验证。
 
