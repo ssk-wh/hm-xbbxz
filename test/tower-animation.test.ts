@@ -52,6 +52,14 @@ test('battle tower idle loops at the packaged frame rate', () => {
   assert.equal(clock.currentFrame?.x, 0);
 });
 
+test('battle tower exposes the packaged initial direction for smooth aiming', () => {
+  const clock = new BattleTowerAnimationClock();
+  const towerManifest = manifest();
+  towerManifest.directions[0].angle = 2.86;
+  clock.setManifest(towerManifest);
+  assert.equal(clock.initialDirectionAngle, 2.86);
+});
+
 test('battle tower selects the nearest direction across the angle wrap', () => {
   const clock = new BattleTowerAnimationClock();
   clock.setManifest(manifest());
@@ -118,6 +126,26 @@ test('towers without warning clips keep their idle pose while targeting', () => 
   const clock = new BattleTowerAnimationClock();
   clock.setManifest(warningManifest);
   clock.setWarning(true);
+  assert.equal(clock.currentState, 'idle');
+});
+
+test('ordinary towers preserve idle and attack timing while warning remains false', () => {
+  const warningManifest = manifest();
+  warningManifest.directions = warningManifest.directions.map((item) => direction(item.angle, false));
+  const clock = new BattleTowerAnimationClock();
+  clock.setManifest(warningManifest);
+  clock.update(0.6);
+  assert.equal(clock.currentFrame?.x, 32);
+  clock.setWarning(false);
+  clock.update(0.1);
+  assert.equal(clock.currentFrame?.x, 32);
+  clock.play('attack');
+  clock.setWarning(false);
+  clock.setWarning(false);
+  assert.equal(clock.currentState, 'attack');
+  clock.update(0.6);
+  assert.equal(clock.currentFrame?.x, 32);
+  clock.update(0.5);
   assert.equal(clock.currentState, 'idle');
 });
 

@@ -84,6 +84,8 @@ export class BattleTowerAnimationClock {
 
   setWarning(warning: boolean): void {
     this.warning = warning;
+    const clips = this.manifest?.directions[this.directionIndex]?.clips;
+    const hasWarningClips = !!clips?.attack_enter || !!clips?.attack_idle;
     if (warning && (this.state === 'idle' || this.state === 'attack_leave')) {
       if (!this.play('attack_enter')) {
         this.play('attack_idle');
@@ -96,7 +98,7 @@ export class BattleTowerAnimationClock {
       }
       return;
     }
-    if (!warning && this.state !== 'attack_leave') {
+    if (!warning && this.state === 'attack' && hasWarningClips) {
       this.play('idle');
     }
   }
@@ -152,6 +154,10 @@ export class BattleTowerAnimationClock {
 
   get currentDirectionIndex(): number {
     return this.directionIndex;
+  }
+
+  get initialDirectionAngle(): number | undefined {
+    return this.manifest?.directions[0]?.angle;
   }
 
   get currentFrame(): BattleTowerAnimationFrame | undefined {

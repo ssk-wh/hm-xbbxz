@@ -19,6 +19,8 @@ export class BattleTowerAnimation {
   private manifest: BattleTowerAnimationManifest | undefined;
   private atlasPaths: string[] = [];
   private failed: boolean = false;
+  private loadGeneration: number = 0;
+  private readonly pendingAtlasPaths: Map<string, number> = new Map();
 
   constructor(assets: GameAssets) {
     this.assets = assets;
@@ -36,9 +38,13 @@ export class BattleTowerAnimation {
     if (this.ready || this.failed) {
       return;
     }
+    const generation = ++this.loadGeneration;
     this.failed = true;
     const path = `${BATTLE_TOWER_ANIMATION_ROOT}/${towerId}/${towerId}.json`;
     const text = await this.assets.loadText(path);
+    if (generation !== this.loadGeneration) {
+      return;
+    }
     if (!text) {
       return;
     }
@@ -61,13 +67,36 @@ export class BattleTowerAnimation {
           continue;
         }
         for (const frame of clip.frames) {
+          frame.atlas = `${BATTLE_TOWER_ANIMATION_ROOT}/${towerId}/${frame.atlas}`;
           if (!paths.includes(frame.atlas)) {
             paths.push(frame.atlas);
           }
         }
       }
     }
-    await this.assets.load(paths);
+    for (const atlasPath of paths) {
+      this.pendingAtlasPaths.set(atlasPath, (this.pendingAtlasPaths.get(atlasPath) ?? 0) + 1);
+    }
+    try {
+      await this.assets.load(paths);
+    } finally {
+      for (const atlasPath of paths) {
+        const count = this.pendingAtlasPaths.get(atlasPath) ?? 0;
+        if (count <= 1) {
+          this.pendingAtlasPaths.delete(atlasPath);
+        } else {
+          this.pendingAtlasPaths.set(atlasPath, count - 1);
+        }
+      }
+    }
+    if (generation !== this.loadGeneration) {
+      const retainedPaths = new Set<string>(this.atlasPaths);
+      this.pendingAtlasPaths.forEach((_count: number, pendingPath: string) => {
+        retainedPaths.add(pendingPath);
+      });
+      this.assets.unload(paths.filter((atlasPath) => !retainedPaths.has(atlasPath)));
+      return;
+    }
     this.manifest = manifest;
     this.atlasPaths = paths;
     this.failed = false;
@@ -105,6 +134,7 @@ export class BattleTowerAnimation {
   }
 
   release(): void {
+    this.loadGeneration++;
     if (this.atlasPaths.length > 0) {
       this.assets.unload(this.atlasPaths);
       this.atlasPaths = [];

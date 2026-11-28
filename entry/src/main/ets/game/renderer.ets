@@ -74,18 +74,20 @@ export class BattleRenderer {
         runtime.clock.resetDirection();
         runtime.angleReady = false;
       } else if (hasTarget) {
-        if (!runtime.angleReady) {
-          runtime.angle = tower.angle;
+        const initialAngle = runtime.clock.initialDirectionAngle;
+        if (!runtime.angleReady && initialAngle !== undefined) {
+          runtime.angle = initialAngle;
           runtime.angleReady = true;
-        } else {
+        }
+        if (runtime.angleReady) {
           const difference = Math.atan2(
             Math.sin(tower.angle - runtime.angle),
             Math.cos(tower.angle - runtime.angle),
           );
           const maximumStep = TOWER_GUNSIGHT_TURN_SPEED * scaledDelta;
           runtime.angle += Math.max(-maximumStep, Math.min(maximumStep, difference));
+          runtime.clock.setDirection(runtime.angle);
         }
-        runtime.clock.setDirection(runtime.angle);
       }
       const attacking = tower.attackFlash > 0;
       if (attacking && !runtime.attacking && definition.playsAttackAnimation !== false) {
@@ -144,6 +146,7 @@ export class BattleRenderer {
     if (animation?.ready && !runtime.animationReady) {
       runtime.clock.setManifest(animation.animationManifest);
       runtime.animationReady = true;
+      runtime.attacking = false;
     }
     return runtime;
   }
