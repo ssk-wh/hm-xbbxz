@@ -532,25 +532,34 @@ export class GameEngine {
       }
       enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
       enemy.stunRemaining = Math.max(0, enemy.stunRemaining - dt);
-      if (enemy.poisonRemaining > 0) {
-        enemy.poisonTriggerRemaining -= dt;
-        if (enemy.poisonTriggerRemaining <= 1e-9) {
-          const poisonDamage = rollAttackDamage(
-            enemy.poisonDamage,
-            enemy.poisonCritChance,
-            enemy.poisonCritBonus,
-            this.randomSource,
-          );
-          this.damageEnemy(enemy, poisonDamage.amount);
-          enemy.poisonTriggerRemaining += BUFF_TRIGGER_INTERVAL;
-        }
-        if (!enemy.alive) {
-          continue;
-        }
-        enemy.poisonRemaining = Math.max(0, enemy.poisonRemaining - dt);
-        if (enemy.poisonRemaining === 0) {
-          enemy.poisonDamage = 0;
-          enemy.poisonTriggerRemaining = 0;
+      if (enemy.poisonTriggered) {
+        enemy.poisonTriggered = false;
+        const poisonDamage = rollAttackDamage(
+          enemy.poisonDamage,
+          enemy.poisonCritChance,
+          enemy.poisonCritBonus,
+          this.randomSource,
+        );
+        this.damageEnemy(enemy, poisonDamage.amount);
+      }
+      if (!enemy.alive) {
+        continue;
+      }
+      if (!enemy.poisonActive) {
+        enemy.poisonDamage = 0;
+        enemy.poisonLastTriggerRemaining = 0;
+      } else if (enemy.poisonRemaining <= 0) {
+        enemy.poisonActive = false;
+        enemy.poisonDamage = 0;
+        enemy.poisonLastTriggerRemaining = 0;
+      } else {
+        enemy.poisonRemaining -= dt;
+        if (
+          BUFF_TRIGGER_INTERVAL <=
+          enemy.poisonLastTriggerRemaining - enemy.poisonRemaining
+        ) {
+          enemy.poisonTriggered = true;
+          enemy.poisonLastTriggerRemaining = enemy.poisonRemaining;
         }
       }
       if (enemy.slowRemaining > 0) {
@@ -851,19 +860,18 @@ export class GameEngine {
         enemy.incDamageRate = value;
       }
       if (effect.buffId === BUFF_POISON) {
-        const previousRemaining = enemy.poisonRemaining;
-        enemy.poisonDamage = value;
-        enemy.poisonRemaining = duration;
-        if (previousRemaining <= 0) {
+        if (!enemy.poisonActive) {
           enemy.poisonCritChance = critChance;
           enemy.poisonCritBonus = critBonus;
-          enemy.poisonTriggerRemaining = BUFF_TRIGGER_INTERVAL;
+          enemy.poisonLastTriggerRemaining = duration;
+          enemy.poisonTriggered = false;
         } else {
-          enemy.poisonTriggerRemaining = Math.max(
-            0,
-            BUFF_TRIGGER_INTERVAL + duration - previousRemaining,
-          );
+          const elapsed = enemy.poisonLastTriggerRemaining - enemy.poisonRemaining;
+          enemy.poisonLastTriggerRemaining = elapsed + duration;
         }
+        enemy.poisonActive = true;
+        enemy.poisonDamage = value;
+        enemy.poisonRemaining = duration;
       } else if (effect.buffId === BUFF_SLOW) {
         enemy.slowRatio = 1 - value * 0.01;
         enemy.slowRemaining = duration;

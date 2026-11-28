@@ -333,7 +333,7 @@ test('splash victims roll critical damage independently', () => {
   assert.deepEqual(engine.enemies.map((item) => item.hp), [9850, 9900]);
 });
 
-test('poison ticks every half second and rolls its own critical hit', () => {
+test('poison queues a half-second tick and rolls its own critical hit on the next frame', () => {
   const poisonTower: TowerDefinition = {
     ...tower,
     damage: 1,
@@ -363,11 +363,98 @@ test('poison ticks every half second and rolls its own critical hit', () => {
   engine.startWave();
   advanceUntilHit(engine, events);
   assert.equal(engine.enemies[0].hp, 999);
+  assert.equal(engine.enemies[0].poisonActive, true);
   assert.equal(engine.enemies[0].poisonRemaining, 2.6);
-  advance(engine, 0.45);
-  assert.equal(engine.enemies[0].hp, 999);
+  for (let index = 0; index < 12 && !engine.enemies[0].poisonTriggered; index++) {
+    const hpBeforeTick = engine.enemies[0].hp;
+    engine.update(0.05);
+    assert.equal(engine.enemies[0].hp, hpBeforeTick);
+  }
+  assert.equal(engine.enemies[0].poisonTriggered, true);
   advance(engine, 0.05);
   assert.equal(engine.enemies[0].hp, 984);
+  assert.equal(engine.enemies[0].poisonTriggered, false);
+});
+
+test('refreshing poison preserves elapsed trigger progress', () => {
+  const poisonTower: TowerDefinition = {
+    ...tower,
+    damage: 1,
+    attackInterval: 1.1,
+    projectileSpeed: 10000,
+    attackEffectsByLevel: [
+      [{ buffId: BUFF_POISON, duration: 2.6, value: 10 }],
+      [],
+      [],
+    ],
+  };
+  const boss: EnemyDefinition = { ...enemy, hp: 100000, boss: true };
+  const events: BattleEvent[] = [];
+  const engine = new GameEngine(level, [poisonTower], [boss], [], (event) => events.push(event));
+  engine.selectBuild('archer');
+  engine.tapSlot('a');
+  engine.startWave();
+  advanceUntilHit(engine, events);
+
+  let previousRemaining = 0;
+  let previousLastTrigger = 0;
+  let hitCount = 1;
+  for (let index = 0; index < 40 && hitCount < 2; index++) {
+    previousRemaining = engine.enemies[0].poisonRemaining;
+    previousLastTrigger = engine.enemies[0].poisonLastTriggerRemaining;
+    engine.update(0.05);
+    hitCount = events.filter((event) => event.kind === 'hit').length;
+  }
+  assert.equal(hitCount, 2);
+  assert.ok(
+    Math.abs(
+      engine.enemies[0].poisonLastTriggerRemaining -
+      (previousLastTrigger - previousRemaining + 0.05 + 2.6),
+    ) < 1e-9,
+  );
+
+  let hpAtQueue = engine.enemies[0].hp;
+  for (let index = 0; index < 20 && !engine.enemies[0].poisonTriggered; index++) {
+    hpAtQueue = engine.enemies[0].hp;
+    engine.update(0.05);
+    assert.equal(engine.enemies[0].hp, hpAtQueue);
+  }
+  assert.equal(engine.enemies[0].poisonTriggered, true);
+  engine.update(0.05);
+  assert.equal(engine.enemies[0].hp, hpAtQueue - 10);
+});
+
+test('refreshing poison does not cancel an already queued tick', () => {
+  const poisonTower: TowerDefinition = {
+    ...tower,
+    damage: 1,
+    attackInterval: 0.5,
+    projectileSpeed: 10000,
+    attackEffectsByLevel: [
+      [{ buffId: BUFF_POISON, duration: 2.6, value: 10 }],
+      [],
+      [],
+    ],
+  };
+  const boss: EnemyDefinition = { ...enemy, hp: 100000, boss: true };
+  const events: BattleEvent[] = [];
+  const engine = new GameEngine(level, [poisonTower], [boss], [], (event) => events.push(event));
+  engine.selectBuild('archer');
+  engine.tapSlot('a');
+  engine.startWave();
+  advanceUntilHit(engine, events);
+
+  for (let index = 0; index < 40; index++) {
+    engine.update(0.05);
+    if (events.filter((event) => event.kind === 'hit').length >= 2) {
+      break;
+    }
+  }
+  assert.equal(events.filter((event) => event.kind === 'hit').length, 2);
+  assert.equal(engine.enemies[0].poisonTriggered, true);
+  const hpBeforeTick = engine.enemies[0].hp;
+  engine.update(0.05);
+  assert.equal(engine.enemies[0].hp, hpBeforeTick - 10);
 });
 
 test('applies slow freeze and extreme cold increase effects', () => {

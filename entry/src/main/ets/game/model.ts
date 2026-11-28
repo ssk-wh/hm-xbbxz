@@ -151,8 +151,10 @@ export class Enemy {
   slowRatio: number = 1;
   slowRemaining: number = 0;
   poisonDamage: number = 0;
+  poisonActive: boolean = false;
   poisonRemaining: number = 0;
-  poisonTriggerRemaining: number = 0;
+  poisonLastTriggerRemaining: number = 0;
+  poisonTriggered: boolean = false;
   poisonCritChance: number = 0;
   poisonCritBonus: number = 0;
   stunRemaining: number = 0;

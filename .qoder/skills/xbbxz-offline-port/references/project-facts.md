@@ -26,6 +26,7 @@
 - 12 张原版地图背景位于 `game_assets/maps/`，由新版 APK `scene_old.450580014` 的原生场景网格、材质、纹理和正交相机静态渲染为 960×540 RGBA；1–11 按 `prop_map` 映射到 16 章，12 为春节场景资源。现有 1/3/5 与旧提取结果逐像素一致；静态光照为近似值，未包含运行时粒子、水效和动态动画。
 - 本地 WAV 已替换旧占位 OGG；当前战斗音效映射仍为近似匹配。
 - SLua `SETLIST` 的 `B` 是 50 项块号、`C` 是数量；提取器不能按标准 Lua 5.1 的字段顺序解释。
+- SLua `SUB` 实际按 `RK(C) - RK(B)` 执行，反汇编文本会显示成反序；减速、Buff 倒计时、关卡 HP 的 `1 - x` 都必须按此还原。通用 `class.new` 仅把参数原样转交给 `init`。
 
 ## 已恢复公式
 
@@ -48,7 +49,7 @@
 - 敌人没有护甲/魔抗结算。`damage` 先把输入伤害乘 `dmg_percent_` 并取整；正伤害、存活且未结束才继续。非 Boss 或 `seckill` 的实际伤害设为当前 HP；Boss 追加 `ceil(inc_dmg_rate_ × dmg)`，`inc_dmg_rate_` 默认 0，已检查的撤销 Buff 路径不重置它。
 - 24 个炮塔和 24 个英雄均为 `CHC=500`、`CHD=5000`。暴击判定等价于 `math.random(10000) <= CHC`，暴击伤害 `floor((1 + CHD×0.0001) × base)`；范围伤害的每个目标独立判定。
 - `DRGE` 是导弹命中时的范围伤害半径，不是 `BulletParam`；ArkTS 使用 `DRGE × 225/56`。炮塔 11/12/13/15/16/24/25/26/34/35/36 为 9，炮塔 14 为 15；英雄 7/8 为 9，9 为 10，10 为 11，11/12 为 12。
-- 中毒每 `BUFF_TRIGGER_INTERVAL=0.5` 秒触发一次，每次独立判定暴击，伤害为 `floor((1 + crit_rate) × poisonValue)`；不是逐帧 `poisonDamage × dt`。新 Buff 才初始化暴击参数，覆盖同 ID Buff 时保留旧暴击参数。
+- 中毒每 `BUFF_TRIGGER_INTERVAL=0.5` 秒触发一次，每次独立判定暴击，伤害为 `floor((1 + crit_rate) × poisonValue)`；不是逐帧 `poisonDamage × dt`。`Buff` 保存 `time_` 与“上次触发时的剩余时间”`last_trigger_time_`；`tick` 先递减 `time_`，再在 `last_trigger_time_ - time_ >= 0.5` 时置起 `trigger_`，伤害在下一帧 `Enemy:process` 开头执行。新 Buff 才初始化暴击参数，覆盖同 ID Buff 时保留旧暴击参数和待触发状态，并用 `last_trigger_time_ = (旧last - 旧time) + 新duration` 保留已经过去的周期进度。
 - 冻结效果遇到敌人 `FrozenTime != nil` 时持续时间覆盖为 `0.2`，不只限于 Boss。减速设置速度倍率 `1 - value×0.01`。
 - `enemy:can_attack()` 实际只返回 `HP > 0 and not invisible_`；减速或冻结期间后续攻击仍必须应用并刷新攻击效果。
 
