@@ -236,16 +236,23 @@ export struct BattleView {
         Row() {
           ForEach(this.towerDefinitions, (item: TowerDefinition) => {
             Column() {
+              Image($rawfile(item.asset))
+                .width(58)
+                .height(58)
+                .objectFit(ImageFit.Contain)
               Text(item.name)
-                .fontSize(16)
+                .fontSize(15)
                 .fontWeight(FontWeight.Bold)
                 .fontColor('#ffffff')
+                .margin({ top: 4 })
               Text(item.description)
-                .fontSize(12)
+                .fontSize(11)
                 .fontColor('#b9c8ce')
                 .margin({ top: 2 })
+                .maxLines(2)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
-            .width(116)
+            .width(108)
             .padding({ top: 10, bottom: 10 })
             .margin({ right: 8 })
             .backgroundColor(this.selectedBuildId === item.id ? '#CC80602D' : '#CC152420')
@@ -282,14 +289,19 @@ export struct BattleView {
     Row() {
       ForEach(this.skills, (skill: SkillDefinition) => {
         Column() {
+          Image($rawfile(skill.asset))
+            .width(42)
+            .height(42)
+            .objectFit(ImageFit.Contain)
           Text(skill.name)
-            .fontSize(15)
-            .fontColor('#ffffff')
-          Text(this.getSkillStatus(skill))
             .fontSize(14)
+            .fontColor('#ffffff')
+            .margin({ top: 2 })
+          Text(this.getSkillStatus(skill))
+            .fontSize(13)
             .fontColor('#9ee8ff')
         }
-        .width(92)
+        .width(86)
         .padding({ top: 8, bottom: 8 })
         .margin({ right: 8 })
         .backgroundColor('#CC152420')
