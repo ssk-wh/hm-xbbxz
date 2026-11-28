@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import AdmZip from 'adm-zip';
@@ -139,50 +139,140 @@ function wait(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
+function jpegSize(bytes) {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+    throw new Error('Screenshot is not a JPEG file.');
+  }
+  const startOfFrame = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  let offset = 2;
+  while (offset < bytes.length) {
+    if (bytes[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
+    while (offset < bytes.length && bytes[offset] === 0xff) {
+      offset += 1;
+    }
+    if (offset >= bytes.length) {
+      break;
+    }
+    const marker = bytes[offset];
+    offset += 1;
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      continue;
+    }
+    if (offset + 2 > bytes.length) {
+      break;
+    }
+    const length = bytes.readUInt16BE(offset);
+    if (length < 2 || offset + length > bytes.length) {
+      break;
+    }
+    if (startOfFrame.has(marker) && length >= 8) {
+      return {
+        width: bytes.readUInt16BE(offset + 5),
+        height: bytes.readUInt16BE(offset + 3),
+      };
+    }
+    offset += length;
+  }
+  throw new Error('JPEG dimensions were not found.');
+}
+
+function accessibilityText(layout) {
+  const values = new Set();
+  function visit(node) {
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (!node || typeof node !== 'object') {
+      return;
+    }
+    const attributes = node.attributes;
+    if (attributes && typeof attributes === 'object') {
+      for (const key of ['text', 'originalText', 'description']) {
+        const value = attributes[key];
+        if (typeof value === 'string' && value.trim() !== '') {
+          values.add(value);
+        }
+      }
+    }
+    Object.values(node).forEach(visit);
+  }
+  visit(layout);
+  return [...values].join('\n');
+}
+
+function hdcLocalPath(path) {
+  return relative(root, path).split(sep).join('/');
+}
+
 function runDeviceSmoke() {
   const hdc = option('device', defaultHdc());
   const target = option('target', '');
   const prefix = target ? ['-t', target] : [];
-  const hdcRun = (commandArgs, allowFailure = false) => execute(hdc, [...prefix, ...commandArgs], { allowFailure });
+  const hdcRun = (commandArgs, allowFailure = false) => execute(hdc, [...prefix, ...commandArgs], {
+    allowFailure,
+    env: { ...process.env, MSYS_NO_PATHCONV: '1' },
+  });
+  const outputOf = (result) => [result.stdout, result.stderr].filter(Boolean).join('\n').trim();
   const targets = hdcRun(['list', 'targets']).stdout;
-  const connected = targets.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('List of targets') && line !== '[Empty]');
+  const connected = targets.split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && line !== '[Empty]' && !line.startsWith('List of targets') && !/^COM\d+(?:\s|$)/i.test(line))
+    .map((line) => line.replace(/\s+(?:TCP|USB)\s+Connected$/, ''));
   if (connected.length === 0) {
-    throw new Error('No HarmonyOS device is connected. Connect it by USB and enable USB debugging; internet access is not required.');
+    throw new Error('No connected HarmonyOS device was found. Connect it by USB or hdc tconn and enable debugging; internet access is not required.');
+  }
+  if (target && !connected.includes(target)) {
+    throw new Error(`Target ${target} is not connected. Connected targets: ${connected.join(', ')}.`);
   }
   if (connected.length > 1 && !target) {
     throw new Error(`Multiple devices connected (${connected.join(', ')}). Pass --target=<connect-key>.`);
   }
+  const device = target || connected[0];
 
-  const install = hdcRun(['install', '-r', hap]);
-  writeFileSync(resolve(outputDir, 'install.txt'), `${install.stdout}\n${install.stderr}`);
-  hdcRun(['shell', 'aa', 'start', '-b', bundleName, '-a', 'ohos.want.action.home']);
+  const install = hdcRun(['install', '-r', hdcLocalPath(hap)]);
+  const installOutput = outputOf(install);
+  writeFileSync(resolve(outputDir, 'install.txt'), `${installOutput}\n`);
+  if (/\[Fail\]|msg:error|error:|failed to install|code:\d+\s+error/i.test(installOutput) || !/AppMod finish/i.test(installOutput)) {
+    throw new Error(`HAP installation failed:\n${installOutput}`);
+  }
+
+  function startApp() {
+    const result = hdcRun(['shell', 'aa', 'start', '-b', bundleName, '-a', 'EntryAbility']);
+    const output = outputOf(result);
+    if (!/start ability successfully/i.test(output) || /\berror\b|does not exist|not installed/i.test(output)) {
+      throw new Error(`Failed to start ${bundleName}:\n${output}`);
+    }
+  }
+
+  startApp();
   wait(1800);
 
   const remoteBase = '/data/local/tmp/xbbxz-offline-verify';
   hdcRun(['shell', 'mkdir', '-p', remoteBase]);
 
   function capture(label) {
-    const remotePng = `${remoteBase}/${label}.png`;
+    const remoteJpeg = `${remoteBase}/${label}.jpeg`;
     const remoteLayout = `${remoteBase}/${label}.json`;
-    hdcRun(['shell', 'snapshot_display', '-f', remotePng]);
+    hdcRun(['shell', 'snapshot_display', '-f', remoteJpeg]);
     hdcRun(['shell', 'uitest', 'dumpLayout', '-p', remoteLayout]);
-    const png = resolve(outputDir, `${label}.png`);
+    const jpeg = resolve(outputDir, `${label}.jpeg`);
     const layout = resolve(outputDir, `${label}.json`);
-    hdcRun(['file', 'recv', remotePng, png]);
-    hdcRun(['file', 'recv', remoteLayout, layout]);
-    if (!existsSync(png) || !existsSync(layout)) {
+    hdcRun(['file', 'recv', remoteJpeg, hdcLocalPath(jpeg)]);
+    hdcRun(['file', 'recv', remoteLayout, hdcLocalPath(layout)]);
+    if (!existsSync(jpeg) || !existsSync(layout)) {
       throw new Error(`Device capture failed for ${label}.`);
     }
-    const pngBytes = readFileSync(png);
-    if (pngBytes.length < 24 || pngBytes.toString('ascii', 1, 4) !== 'PNG') {
-      throw new Error(`Invalid screenshot for ${label}.`);
-    }
+    const dimensions = jpegSize(readFileSync(jpeg));
+    const parsedLayout = JSON.parse(readFileSync(layout, 'utf8'));
     return {
-      png,
+      jpeg,
       layout,
-      width: pngBytes.readUInt32BE(16),
-      height: pngBytes.readUInt32BE(20),
-      text: readFileSync(layout, 'utf8'),
+      ...dimensions,
+      text: accessibilityText(parsedLayout),
     };
   }
 
@@ -213,7 +303,7 @@ function runDeviceSmoke() {
   }
 
   hdcRun(['shell', 'aa', 'force-stop', bundleName]);
-  hdcRun(['shell', 'aa', 'start', '-b', bundleName, '-a', 'ohos.want.action.home']);
+  startApp();
   wait(1800);
   const relaunched = capture('04-entrance-relaunch');
   if (!relaunched.text.includes('开始第') || relaunched.text.includes('指挥官，敌人已经靠近了')) {
@@ -221,10 +311,12 @@ function runDeviceSmoke() {
   }
 
   return {
-    device: connected[0],
+    device,
     guideObserved,
-    screenshots: [entrance.png, preparation.png, running.png, relaunched.png],
+    screenshots: [entrance.jpeg, preparation.jpeg, running.jpeg, relaunched.jpeg],
+    layouts: [entrance.layout, preparation.layout, running.layout, relaunched.layout],
     persistenceVerified: true,
+    visualReviewRequired: true,
   };
 }
 
@@ -234,11 +326,12 @@ try {
     record('local-build', runBuild);
   }
   record('hap-structure', inspectHap);
-  if (has('device')) {
-    record('usb-device-smoke', runDeviceSmoke);
+  const deviceRequested = args.includes('--device') || args.some((arg) => arg.startsWith('--device='));
+  if (deviceRequested) {
+    record('device-smoke', runDeviceSmoke);
   } else {
-    report.checks['usb-device-smoke'] = { ok: true, skipped: true, reason: 'No --device flag; runtime visual verification was not requested.' };
-    console.log('SKIP usb-device-smoke (pass --device to run it over USB)');
+    report.checks['device-smoke'] = { ok: true, skipped: true, reason: 'No --device flag; runtime visual verification was not requested.' };
+    console.log('SKIP device-smoke (pass --device to run it over USB or wireless HDC)');
   }
   report.finishedAt = new Date().toISOString();
   report.ok = Object.values(report.checks).every((check) => check.ok);

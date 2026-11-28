@@ -81,7 +81,8 @@
 
 - 原版 `GuideStep1` 在 `GUIDE_LEVEL_START=1` 时高亮 `Entrance/Bottom/Menu/Construct/Button`，文案为“指挥官，敌人已经靠近了，快建造炮塔”。原版按钮本身只有金币与 `LV.3`，没有“开始游戏”文字，因此首次引导是发现入口的关键。
 - ArkTS 主菜单已恢复该首次引导：使用原 APK 的 `bubble1.png`、`cricleshine.png`、`finger.png`，旧存档因 `entranceGuideCompleted` 缺省为 `false` 也会补显示；点击中央按钮后写入 preferences 并进入战斗。中央入口另增加“开始第 N 关”标识，设置中可重播引导。当前仅完成构建与静态回归，尚未做鸿蒙运行时视觉验证。
-- `npm run verify:offline` 使用本地 `tsx`/`adm-zip` 执行回归测试、Windows HAP 构建和包结构校验；`npm run verify:device` 通过 USB `hdc` 自动安装、启动、点击、抓图并验证引导持久化，手机无需联网。无设备结果不能称为功能或视觉验证通过。
+- `npm run verify:offline` 使用本地 `tsx`/`adm-zip` 执行回归测试、Windows HAP 构建和包结构校验；`npm run verify:device` 通过 USB 或无线 `hdc` 自动安装、启动、点击、抓取 JPEG 与布局并验证引导持久化，手机无需联网。无线连接使用 `hdc tconn`，启动使用 `EntryAbility`；安装退出码为 0 仍须检查错误输出。无设备或签名验证失败的结果不能称为功能或视觉验证通过。
+- 无线测试机 HBN-AL00 上，OpenHarmony 社区调试证书链虽通过本地签名工具校验，但手机安装返回 `9568257 fail to verify pkcs7 file`，日志显示证书链解析失败；需要 DevEco 自动签名或用户提供的合法 HarmonyOS 签名 HAP，不绕过信任检查。
 
 ## CI
 
