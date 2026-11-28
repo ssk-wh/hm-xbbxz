@@ -397,9 +397,7 @@ export struct BattleView {
         .opacity(this.isSkillUnlocked(skill) && this.getSkillCooldown(skill.id) <= 0 ? 1 : 0.5)
         .onClick(() => {
           if (this.isSkillUnlocked(skill)) {
-            if (this.engine.castSkill(skill.id)) {
-              this.renderer?.playHeroAttack();
-            }
+            this.engine.castSkill(skill.id);
             this.syncUi();
           }
         })
