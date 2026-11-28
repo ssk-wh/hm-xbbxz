@@ -11,6 +11,7 @@ export class PlayerProfile {
   selectedHero: string = 'hero_1';
   soundEnabled: boolean = true;
   musicEnabled: boolean = true;
+  entranceGuideCompleted: boolean = false;
   completedLevels: string[] = [];
   records: LevelRecord[] = [];
 

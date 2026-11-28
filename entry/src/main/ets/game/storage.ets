@@ -18,6 +18,7 @@ export class ProfileStore {
     profile.selectedHero = this.readString('selectedHero', 'hero_1');
     profile.soundEnabled = this.readBoolean('soundEnabled', true);
     profile.musicEnabled = this.readBoolean('musicEnabled', true);
+    profile.entranceGuideCompleted = this.readBoolean('entranceGuideCompleted', false);
     profile.completedLevels = this.readString('completedLevels', '')
       .split(',')
       .filter((item) => item.length > 0);
@@ -31,6 +32,7 @@ export class ProfileStore {
     this.store.putSync('selectedHero', profile.selectedHero);
     this.store.putSync('soundEnabled', profile.soundEnabled);
     this.store.putSync('musicEnabled', profile.musicEnabled);
+    this.store.putSync('entranceGuideCompleted', profile.entranceGuideCompleted);
     this.store.putSync('completedLevels', profile.completedLevels.join(','));
     this.store.putSync('records', profile.records.map((record) => this.encodeRecord(record)).join(';'));
     await this.store.flush();

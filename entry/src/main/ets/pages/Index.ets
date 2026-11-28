@@ -18,6 +18,7 @@ struct Index {
   @State private selectedLevel: number = 1;
   @State private panel: EntrancePanel = '';
   @State private tip: string = '';
+  @State private guideVisible: boolean = false;
   @State private uiFactor: number = 1;
   @State private left: number = 0;
   @State private top: number = 0;
@@ -26,6 +27,7 @@ struct Index {
   aboutToAppear(): void {
     this.store = new ProfileStore(getContext(this) as common.Context);
     this.profile = this.store.load();
+    this.guideVisible = !this.profile.entranceGuideCompleted;
     const params = router.getParams() as Record<string, string>;
     const requested = params ? Number(params['chapter']) : 0;
     const saved = AppStorage.get<number>('worldChapter') ?? 0;
@@ -63,6 +65,10 @@ struct Index {
 
         if (this.panel !== '') {
           this.buildPanel()
+        }
+
+        if (this.guideVisible) {
+          this.buildEntranceGuide()
         }
       }
       .width(UI_WIDTH * this.uiFactor)
@@ -283,6 +289,16 @@ struct Index {
     .position({ x: 463 * this.uiFactor, y: 1203 * this.uiFactor })
     .onClick(() => this.showTip('离线版不含联网限时增益'))
 
+    Text(`开始第 ${this.selectedLevel} 关`)
+      .fontSize(23 * this.uiFactor)
+      .fontWeight(FontWeight.Bold)
+      .fontColor('#fff2b8')
+      .backgroundColor('#CC173F70')
+      .borderRadius(14 * this.uiFactor)
+      .padding({ left: 18 * this.uiFactor, right: 18 * this.uiFactor, top: 6 * this.uiFactor, bottom: 6 * this.uiFactor })
+      .position({ x: 375 * this.uiFactor, y: 1128 * this.uiFactor })
+      .translate({ x: '-50%' })
+
     Stack() {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_construct.png`))
         .width(248 * this.uiFactor)
@@ -313,9 +329,7 @@ struct Index {
     .width(248 * this.uiFactor)
     .height(148 * this.uiFactor)
     .position({ x: 251 * this.uiFactor, y: 1177 * this.uiFactor })
-    .onClick(() => {
-      router.pushUrl({ url: 'pages/Battle', params: { levelId: `level${this.selectedLevel}` } });
-    })
+    .onClick(() => this.startSelectedLevel())
 
     Stack() {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop_arm.png`))
@@ -341,6 +355,64 @@ struct Index {
     .onClick(() => {
       this.panel = 'shop';
     })
+  }
+
+  @Builder
+  private buildEntranceGuide() {
+    Stack() {
+      Rect()
+        .width('100%')
+        .height(1160 * this.uiFactor)
+        .fill('#B3000000')
+      Rect()
+        .width(236 * this.uiFactor)
+        .height(174 * this.uiFactor)
+        .fill('#B3000000')
+        .position({ x: 0, y: 1160 * this.uiFactor })
+      Rect()
+        .width(236 * this.uiFactor)
+        .height(174 * this.uiFactor)
+        .fill('#B3000000')
+        .position({ x: 514 * this.uiFactor, y: 1160 * this.uiFactor })
+
+      Image($rawfile(`${UI_ROOT}/ui/window/guide/cricleshine.png`))
+        .width(310 * this.uiFactor)
+        .height(310 * this.uiFactor)
+        .position({ x: 220 * this.uiFactor, y: 1090 * this.uiFactor })
+        .opacity(0.9)
+
+      Stack() {
+        Image($rawfile(`${UI_ROOT}/ui/window/guide/bubble1.png`))
+          .width(340 * this.uiFactor)
+          .height(355 * this.uiFactor)
+          .position({ x: 205 * this.uiFactor, y: 790 * this.uiFactor })
+        Text('指挥官，敌人已经靠近了，\n快建造炮塔')
+          .width(300 * this.uiFactor)
+          .height(170 * this.uiFactor)
+          .fontSize(28 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#21496b')
+          .textAlign(TextAlign.Center)
+          .position({ x: 225 * this.uiFactor, y: 855 * this.uiFactor })
+      }
+      .width(750 * this.uiFactor)
+      .height(1334 * this.uiFactor)
+
+      Image($rawfile(`${UI_ROOT}/ui/window/guide/finger.png`))
+        .width(110 * this.uiFactor)
+        .height(120 * this.uiFactor)
+        .position({ x: 350 * this.uiFactor, y: 1135 * this.uiFactor })
+
+      Stack()
+        .width(278 * this.uiFactor)
+        .height(174 * this.uiFactor)
+        .position({ x: 236 * this.uiFactor, y: 1160 * this.uiFactor })
+        .onClick(() => this.startSelectedLevel())
+    }
+    .width(750 * this.uiFactor)
+    .height(1334 * this.uiFactor)
+    .position({ x: 0, y: 0 })
+    .onClick(() => {})
   }
 
   private heroAnimationImages(heroId: string): ImageFrameInfo[] {
@@ -489,6 +561,15 @@ struct Index {
               .fontSize(22 * this.uiFactor)
               .fontColor('#7a6546')
               .margin({ top: 12 * this.uiFactor })
+            Text('重播新手引导')
+              .fontSize(24 * this.uiFactor)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#2e6594')
+              .margin({ top: 24 * this.uiFactor })
+              .onClick(() => {
+                this.panel = '';
+                this.guideVisible = true;
+              })
           }
           .width('100%')
           .padding({ left: 44 * this.uiFactor, right: 44 * this.uiFactor, top: 20 * this.uiFactor })
@@ -586,6 +667,15 @@ struct Index {
   private selectHero(hero: HeroDefinition): void {
     this.profile.selectedHero = hero.id;
     this.saveProfile();
+  }
+
+  private startSelectedLevel(): void {
+    if (this.guideVisible) {
+      this.guideVisible = false;
+      this.profile.entranceGuideCompleted = true;
+      this.saveProfile();
+    }
+    router.pushUrl({ url: 'pages/Battle', params: { levelId: `level${this.selectedLevel}` } });
   }
 
   private saveProfile(): void {

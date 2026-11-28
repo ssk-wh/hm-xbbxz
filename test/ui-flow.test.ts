@@ -26,6 +26,28 @@ test('registers the original loading entrance world map and battle flow', () => 
   const storage = readFileSync('entry/src/main/ets/game/storage.ets', 'utf8');
   assert.match(storage, /readNumber\('coins', profile[.]coins\)/);
   assert.match(storage, /putSync\('coins', profile[.]coins\)/);
+  assert.match(storage, /readBoolean\('entranceGuideCompleted', false\)/);
+  assert.match(storage, /putSync\('entranceGuideCompleted', profile[.]entranceGuideCompleted\)/);
+});
+
+test('shows the original first entrance guide and persists completion', () => {
+  const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
+  assert.match(entrance, /guideVisible = !this[.]profile[.]entranceGuideCompleted/);
+  assert.match(entrance, /if \(this[.]guideVisible\)/);
+  assert.match(entrance, /buildEntranceGuide/);
+  assert.match(entrance, /button_construct[.]png/);
+  assert.match(entrance, /Text\(`开始第 \$\{this[.]selectedLevel\} 关`\)/);
+  assert.match(entrance, /startSelectedLevel\(\)/);
+  assert.match(entrance, /profile[.]entranceGuideCompleted = true/);
+  assert.match(entrance, /this[.]saveProfile\(\)/);
+  assert.match(entrance, /重播新手引导/);
+  assert.match(entrance, /Text\('指挥官，敌人已经靠近了，\\n快建造炮塔'\)/);
+  for (const asset of ['bubble1.png', 'cricleshine.png', 'finger.png']) {
+    const path = `${RAW}/${UI_ROOT}/ui/window/guide/${asset}`;
+    assert.ok(existsSync(path), asset);
+    const png = readFileSync(path);
+    assert.deepEqual(Array.from(png.subarray(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
+  }
 });
 
 test('uses recovered world map node geometry and chapter artwork', () => {
