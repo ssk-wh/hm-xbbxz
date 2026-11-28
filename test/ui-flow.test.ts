@@ -48,6 +48,17 @@ test('keeps all original entrance portraits available with the correct hero mapp
   }
 });
 
+test('uses ArkTS supported component state and builder syntax', () => {
+  for (const name of ['Index', 'WorldMap']) {
+    const source = readFileSync(`entry/src/main/ets/pages/${name}.ets`, 'utf8');
+    assert.match(source, /@State private uiFactor: number/);
+    assert.doesNotMatch(source, /@State private scale: number/);
+    assert.doesNotMatch(source, /: \{ x: number; y: number \}/);
+  }
+  const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
+  assert.match(entrance, /[.]rotate\(\{ angle: 180 \}\)/);
+});
+
 test('scales the recovered 750 by 1334 canvas without distortion', () => {
   assert.equal(uiScale(750, 1334, 1), 1);
   assert.equal(uiScale(1500, 2668, 2), 1);
