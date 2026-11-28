@@ -9,10 +9,12 @@ import {
   TowerDefinition,
 } from './model';
 import {
+  originalActiveSkills,
+  originalChapters,
   originalEnemies,
   originalHeroes,
   originalLevels,
-  originalSkills,
+  originalMaps,
   originalTowerAttributes,
   originalTowerCards,
 } from './originalData';
@@ -88,8 +90,8 @@ function createTowerDefinitions(): TowerDefinition[] {
 
 function createEnemyDefinitions(): EnemyDefinition[] {
   return originalEnemies.map((enemy) => {
-    const boss = enemy.id === 1 || enemy.id === 2 || enemy.id === 7 || enemy.id === 8 ||
-      enemy.id === 11 || enemy.id === 13 || enemy.id === 14;
+    const boss = enemy.type === 1 || enemy.id === 7 || enemy.id === 8 || enemy.id === 11 ||
+      enemy.id === 13 || enemy.id === 14;
     return {
       id: `enemy_${enemy.id}`,
       name: enemy.name,
@@ -123,20 +125,26 @@ function createHeroDefinitions(): HeroDefinition[] {
 }
 
 function createSkills(): SkillDefinition[] {
-  return originalSkills.map((skill) => ({
-    id: skill.id,
+  const ids: Record<number, string> = {
+    100: 'lightning',
+    200: 'nuclear',
+    300: 'ice',
+    400: 'seaking',
+  };
+  return originalActiveSkills.map((skill) => ({
+    id: ids[skill.sourceId] ?? `skill_${skill.sourceId}`,
     name: skill.name,
     description: skill.description,
-    kind: skill.id === 'ice' ? 'stun' : 'damage',
+    kind: skill.sourceId === 300 ? 'stun' : 'damage',
     cooldown: 0,
     value: 0,
-    radius: skill.radius,
-    duration: skill.duration,
-    asset: '',
+    radius: skill.sourceId === 200 ? 220 : 0,
+    duration: skill.sourceId === 300 ? 2 : 0,
+    asset: skill.icon,
     energyCost: 100,
     unlockLevel: skill.unlockLevel,
-    damageRate: 1,
-    bossDamageRate: skill.bossDamageRate,
+    damageRate: skill.damageRate / 10000,
+    bossDamageRate: skill.bossDamageRate / 10000,
     minionInstantKill: true,
   }));
 }
@@ -151,7 +159,7 @@ interface ChapterLayout {
   startLives: number;
 }
 
-const CHAPTER_LAYOUTS: ChapterLayout[] = [
+const BASE_CHAPTER_LAYOUTS: ChapterLayout[] = [
   {
     id: 1,
     name: '海岛',
@@ -243,6 +251,33 @@ const CHAPTER_LAYOUTS: ChapterLayout[] = [
   },
 ];
 
+const CHAPTER_NAMES = [
+  '海岛', '森林', '荒野', '雪地', '火山', '海岛', '森林', '荒野',
+  '雪地', '火山', '海岛', '森林', '荒野', '雪地', '火山', '火山',
+];
+
+function createChapterLayouts(): ChapterLayout[] {
+  return originalChapters.map((chapter) => {
+    const map = originalMaps.find((item) => item.id === chapter.mapId);
+    const mapId = map?.id ?? 1;
+    const templateIndex = mapId === 3 || mapId === 4
+      ? 1
+      : mapId === 5 || mapId === 6 || mapId === 9 || mapId === 10 || mapId === 11 ? 2 : 0;
+    const template = BASE_CHAPTER_LAYOUTS[templateIndex];
+    return {
+      id: chapter.id,
+      name: CHAPTER_NAMES[chapter.id - 1] ?? `第${chapter.id}章`,
+      backgroundAsset: '',
+      path: template.path,
+      pathWidth: template.pathWidth,
+      slots: template.slots,
+      startLives: chapter.id <= 3 ? template.startLives : 10,
+    };
+  });
+}
+
+const CHAPTER_LAYOUTS: ChapterLayout[] = createChapterLayouts();
+
 function createSpawnGroups(enemyId: string, count: number, boss: boolean): SpawnGroup[] {
   if (count <= 0) {
     return [];
@@ -309,10 +344,10 @@ export interface ChapterSummary {
   backgroundAsset: string;
 }
 
-export const chapters: ChapterSummary[] = CHAPTER_LAYOUTS.map((layout) => ({
-  id: layout.id,
-  name: layout.name,
-  startLevel: layout.id === 1 ? 1 : layout.id === 2 ? 51 : 126,
-  endLevel: layout.id === 1 ? 50 : layout.id === 2 ? 125 : 225,
-  backgroundAsset: layout.backgroundAsset,
+export const chapters: ChapterSummary[] = originalChapters.map((chapter, index) => ({
+  id: chapter.id,
+  name: CHAPTER_LAYOUTS[index].name,
+  startLevel: index === 0 ? 1 : originalChapters[index - 1].endLevel + 1,
+  endLevel: chapter.endLevel,
+  backgroundAsset: CHAPTER_LAYOUTS[index].backgroundAsset,
 }));

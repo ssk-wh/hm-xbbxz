@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { enemyDefinitions, heroDefinitions, levels, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
+import { chapters, enemyDefinitions, heroDefinitions, levels, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
 import { GameEngine } from '../entry/src/main/ets/game/engine';
 import { LevelDefinition } from '../entry/src/main/ets/game/model';
 
@@ -14,10 +14,11 @@ function twoSlotLevel(): LevelDefinition {
   };
 }
 
-test('ships the verified first three chapters and original tower roster', () => {
-  assert.equal(levels.length, 225);
+test('ships the verified sixteen chapters and original roster', () => {
+  assert.equal(levels.length, 1800);
+  assert.equal(chapters.length, 16);
   assert.equal(towerDefinitions.length, 24);
-  assert.equal(enemyDefinitions.length, 14);
+  assert.equal(enemyDefinitions.length, 63);
   assert.equal(heroDefinitions.length, 24);
   assert.equal(levels[0].waves[0].groups[0].count, 10);
   assert.equal(levels[0].slots.length, 1);
@@ -26,6 +27,8 @@ test('ships the verified first three chapters and original tower roster', () => 
   assert.equal(levels[50].chapter, 2);
   assert.equal(levels[125].chapter, 3);
   assert.equal(levels[224].originalLevelId, 225);
+  assert.equal(levels[1799].originalLevelId, 1800);
+  assert.equal(levels[1799].chapter, 16);
   assert.equal(towerDefinitions[0].maxLevel, 40);
   assert.equal(towerDefinitions[3].maxLevel, 20);
   assert.ok(towerDefinitions.every((tower) => tower.cost === 0 && tower.targetsFlying));
