@@ -54,7 +54,7 @@ export class GameAssets {
       if (this.disposed) {
         return undefined;
       }
-      return new util.TextDecoder('utf-8').decode(data);
+      return new util.TextDecoder('utf-8').decodeToString(data);
     } catch (error) {
       console.warn(`Unable to load local text asset: ${path}`);
       return undefined;
