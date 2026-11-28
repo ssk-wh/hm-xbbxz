@@ -32,6 +32,40 @@ const TOWER_SOURCES: Record<number, string> = {
   36: 'tower_frozen_s2',
 };
 const TOWER_IDS = Object.keys(TOWER_SOURCES).map(Number);
+const TOWER_VARIANTS: Record<string, { baseTowerId: number; bundle: string }> = {
+  tower_frozen_s1_1: { baseTowerId: 35, bundle: 'res_tower.835676363' },
+  tower_frozen_s2_1: { baseTowerId: 36, bundle: 'res_tower.835676363' },
+  tower_frozen_s_1: { baseTowerId: 34, bundle: 'res_tower.835676363' },
+  tower_missile_s1_1: { baseTowerId: 15, bundle: 'res_tower.835676363' },
+  tower_missile_s2_1: { baseTowerId: 16, bundle: 'res_tower.835676363' },
+  tower_missile_s_1: { baseTowerId: 14, bundle: 'res_tower.835676363' },
+  tower_normal_s1_1: { baseTowerId: 5, bundle: 'res_tower.835676363' },
+  tower_normal_s2_1: { baseTowerId: 6, bundle: 'res_tower.835676363' },
+  tower_normal_s_1: { baseTowerId: 4, bundle: 'res_tower.835676363' },
+  tower_poison_s1_1: { baseTowerId: 25, bundle: 'res_tower.835676363' },
+  tower_poison_s2_1: { baseTowerId: 26, bundle: 'res_tower.835676363' },
+  tower_poison_s_1: { baseTowerId: 24, bundle: 'res_tower.835676363' },
+  tower_frozen_s2_2: { baseTowerId: 36, bundle: 'res_tower2.4278211076' },
+  tower_missile_s2_2: { baseTowerId: 16, bundle: 'res_tower2.4278211076' },
+  tower_normal_s2_2: { baseTowerId: 6, bundle: 'res_tower2.4278211076' },
+  tower_poison_s2_2: { baseTowerId: 26, bundle: 'res_tower2.4278211076' },
+};
+const TOWER_PACKAGES = [
+  ...TOWER_IDS.map((towerId) => ({
+    id: `tower_${towerId}`,
+    baseTowerId: towerId,
+    source: TOWER_SOURCES[towerId],
+    bundle: 'res_tower.835676363',
+    variant: false,
+  })),
+  ...Object.entries(TOWER_VARIANTS).map(([id, variant]) => ({
+    id,
+    baseTowerId: variant.baseTowerId,
+    source: id,
+    bundle: variant.bundle,
+    variant: true,
+  })),
+];
 const FIXED_TOWER_IDS = new Set([3, 14, 34]);
 const WARNING_TOWER_IDS = new Set([32, 35, 36]);
 const WORLD_DIRECTION_ANGLES = [70, 0, 90, 180, 270];
@@ -59,6 +93,7 @@ interface ClipRecord {
 
 interface ManifestRecord {
   towerId: string;
+  baseTowerId?: number;
   fps: number;
   frameSize: number;
   anchor: { x: number; y: number };
@@ -87,11 +122,11 @@ function pngSize(file: string): { width: number; height: number } {
   return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) };
 }
 
-test('ships only the 24 configured original tower animation directories', () => {
+test('ships the 24 default and 16 alternate original tower animation directories', () => {
   const entries = readdirSync(ANIMATION_ROOT, { withFileTypes: true });
   assert.ok(entries.every((entry) => entry.isDirectory()));
   assert.deepEqual(entries.map((entry) => entry.name).sort(),
-    TOWER_IDS.map((id) => `tower_${id}`).sort());
+    TOWER_PACKAGES.map((tower) => tower.id).sort());
 });
 
 test('bakes original particles into the five default towers that own particle systems', () => {
@@ -123,32 +158,33 @@ test('bakes original particles into the five default towers that own particle sy
   }
 });
 
-test('ships bounded directional battle atlases for all 24 original towers', () => {
+test('ships bounded directional battle atlases for all 40 original tower packages', () => {
   const pngSizes = new Map<string, { width: number; height: number }>();
-  for (const towerId of TOWER_IDS) {
-    const tower = `tower_${towerId}`;
+  for (const towerPackage of TOWER_PACKAGES) {
+    const { id: tower, baseTowerId, source, bundle, variant } = towerPackage;
     const directory = path.join(ANIMATION_ROOT, tower);
     const manifestPath = path.join(directory, `${tower}.json`);
     assert.equal(existsSync(manifestPath), true, `${tower} manifest is missing`);
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ManifestRecord;
     assert.equal(manifest.towerId, tower);
+    assert.equal(manifest.baseTowerId, variant ? baseTowerId : undefined);
     assert.equal(manifest.fps, 15);
     assert.ok([96, 128, 160, 192, 256].includes(manifest.frameSize));
     assert.deepEqual(manifest.anchor, { x: manifest.frameSize / 2, y: manifest.frameSize / 2 });
     assert.deepEqual(manifest.drawScale, { x: 0.9375, y: 1 });
-    assert.equal(manifest.source.bundle, 'res_tower.835676363');
-    assert.equal(manifest.source.tower, TOWER_SOURCES[towerId]);
+    assert.equal(manifest.source.bundle, bundle);
+    assert.equal(manifest.source.tower, source);
     assert.ok(Math.abs(manifest.source.projectionPixelsPerWorld - 600 / 140) < 1e-9);
     assert.equal(manifest.source.supersampling, 2);
     assert.equal(manifest.source.groundOffset, 0.2);
 
-    const expectedAngles = FIXED_TOWER_IDS.has(towerId) ? [70] : WORLD_DIRECTION_ANGLES;
+    const expectedAngles = FIXED_TOWER_IDS.has(baseTowerId) ? [70] : WORLD_DIRECTION_ANGLES;
     assert.equal(manifest.directions.length, expectedAngles.length);
     const expectedFiles = new Set([`${tower}.json`]);
     for (const [directionIndex, direction] of manifest.directions.entries()) {
       assert.ok(Math.abs(direction.worldAngle * 180 / Math.PI - expectedAngles[directionIndex]) < 1e-6);
       assert.ok(Math.abs(direction.angle - screenAngle(expectedAngles[directionIndex])) < 1e-6);
-      const expectedStates = WARNING_TOWER_IDS.has(towerId)
+      const expectedStates = WARNING_TOWER_IDS.has(baseTowerId)
         ? ['idle', 'attack', 'attack_enter', 'attack_idle', 'attack_leave']
         : ['idle', 'attack'];
       assert.deepEqual(Object.keys(direction.clips).sort(), expectedStates.sort());
