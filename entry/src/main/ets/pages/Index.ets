@@ -6,7 +6,7 @@ import { ChapterSummary, chapters, heroDefinitions, levels, skills, towerDefinit
 import { HeroDefinition, LevelDefinition, SkillDefinition, TowerDefinition } from '../game/model';
 import { PlayerProfile } from '../game/profile';
 import { ProfileStore } from '../game/storage';
-import { UI_HEIGHT, UI_ROOT, UI_WIDTH, heroPortrait, uiScale } from '../ui/uiLayout';
+import { UI_HEIGHT, UI_ROOT, UI_WIDTH, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait, uiScale } from '../ui/uiLayout';
 
 type EntrancePanel = '' | 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade';
 
@@ -145,11 +145,11 @@ struct Index {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_tech.png`))
         .width(99 * this.uiFactor)
         .height(99 * this.uiFactor)
-      Image($rawfile(heroPortrait(this.currentHero().id)))
-        .width(78 * this.uiFactor)
-        .height(78 * this.uiFactor)
-        .borderRadius(39 * this.uiFactor)
-        .border({ width: 3 * this.uiFactor, color: '#f4d17b' })
+      Stack() {
+        ForEach([this.currentHero().id], (heroId: string) => {
+          this.buildHeroAnimation(heroId, 78 * this.uiFactor, 3 * this.uiFactor, '#f4d17b');
+        }, (heroId: string) => heroId)
+      }
         .offset({ y: -8 * this.uiFactor })
       Text('英雄')
         .fontSize(23 * this.uiFactor)
@@ -343,6 +343,33 @@ struct Index {
     })
   }
 
+  private heroAnimationImages(heroId: string): ImageFrameInfo[] {
+    const frames: ImageFrameInfo[] = [];
+    for (const path of heroAnimationFrames(heroId)) {
+      frames.push({ src: $rawfile(path) });
+    }
+    return frames;
+  }
+
+  @Builder
+  private buildHeroAnimation(heroId: string, size: number, borderWidth: number, borderColor: string) {
+    Stack() {
+      ImageAnimator()
+        .images(this.heroAnimationImages(heroId))
+        .state(AnimationStatus.Running)
+        .duration(heroAnimation(heroId)?.duration ?? 1000)
+        .iterations(-1)
+        .fixedSize(true)
+        .width(heroAnimationDisplaySize(heroId, size).width)
+        .height(heroAnimationDisplaySize(heroId, size).height)
+    }
+    .width(size)
+    .height(size)
+    .borderRadius(size / 2)
+    .border({ width: borderWidth, color: borderColor })
+    .clip(true)
+  }
+
   @Builder
   private buildPanel() {
     Stack() {
@@ -378,11 +405,15 @@ struct Index {
             Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(heroDefinitions, (hero: HeroDefinition) => {
                 Column() {
-                  Image($rawfile(heroPortrait(hero.id)))
-                    .width(112 * this.uiFactor)
-                    .height(112 * this.uiFactor)
-                    .borderRadius(56 * this.uiFactor)
-                    .border({ width: 4 * this.uiFactor, color: this.profile.selectedHero === hero.id ? '#f2a62b' : '#b8a67d' })
+                  if (this.profile.selectedHero === hero.id) {
+                    this.buildHeroAnimation(hero.id, 112 * this.uiFactor, 4 * this.uiFactor, '#f2a62b');
+                  } else {
+                    Image($rawfile(heroPortrait(hero.id)))
+                      .width(112 * this.uiFactor)
+                      .height(112 * this.uiFactor)
+                      .borderRadius(56 * this.uiFactor)
+                      .border({ width: 4 * this.uiFactor, color: '#b8a67d' })
+                  }
                   Text(hero.name)
                     .fontSize(21 * this.uiFactor)
                     .fontColor('#503b22')

@@ -1,10 +1,16 @@
 export const UI_ROOT = 'game_assets/ui';
 export const UI_WIDTH = 750;
 export const UI_HEIGHT = 1334;
+export const HERO_ANIMATION_ROOT = 'game_assets/hero_animations';
 
 export interface UiPoint {
   x: number;
   y: number;
+}
+
+export interface UiSize {
+  width: number;
+  height: number;
 }
 
 export interface UiRect {
@@ -13,6 +19,40 @@ export interface UiRect {
   width: number;
   height: number;
 }
+
+export interface HeroAnimationDefinition {
+  frameCount: number;
+  duration: number;
+  width: number;
+  height: number;
+}
+
+const HERO_ANIMATIONS: Record<string, HeroAnimationDefinition> = {
+  '1': { frameCount: 30, duration: 2000, width: 167, height: 192 },
+  '2': { frameCount: 40, duration: 2667, width: 142, height: 192 },
+  '3': { frameCount: 40, duration: 2667, width: 161, height: 192 },
+  '4': { frameCount: 40, duration: 2667, width: 141, height: 192 },
+  '5': { frameCount: 40, duration: 2667, width: 192, height: 155 },
+  '6': { frameCount: 40, duration: 2667, width: 192, height: 185 },
+  '7': { frameCount: 40, duration: 2667, width: 127, height: 192 },
+  '8': { frameCount: 40, duration: 2667, width: 148, height: 192 },
+  '9': { frameCount: 40, duration: 2667, width: 146, height: 192 },
+  '10': { frameCount: 40, duration: 2667, width: 152, height: 192 },
+  '11': { frameCount: 40, duration: 2667, width: 192, height: 191 },
+  '12': { frameCount: 40, duration: 2667, width: 192, height: 176 },
+  '7001': { frameCount: 40, duration: 2667, width: 148, height: 192 },
+  '7002': { frameCount: 40, duration: 2667, width: 106, height: 192 },
+  '7003': { frameCount: 40, duration: 2667, width: 165, height: 192 },
+  '7004': { frameCount: 40, duration: 2667, width: 127, height: 192 },
+  '7005': { frameCount: 40, duration: 2667, width: 181, height: 192 },
+  '7006': { frameCount: 40, duration: 2667, width: 192, height: 170 },
+  '8001': { frameCount: 40, duration: 2667, width: 149, height: 192 },
+  '8002': { frameCount: 40, duration: 2667, width: 122, height: 192 },
+  '8003': { frameCount: 40, duration: 2667, width: 167, height: 192 },
+  '8004': { frameCount: 40, duration: 2667, width: 158, height: 192 },
+  '8005': { frameCount: 40, duration: 2667, width: 173, height: 192 },
+  '8006': { frameCount: 40, duration: 2667, width: 164, height: 192 },
+};
 
 export const WORLD_CHAPTERS: UiRect[] = [
   { x: 99, y: -363.6, width: 656, height: 493 },
@@ -52,6 +92,33 @@ export const WORLD_NODES: UiPoint[] = [
 export function uiScale(viewportWidth: number, viewportHeight: number, densityPixels: number): number {
   const safeDensity = densityPixels > 0 ? densityPixels : 1;
   return Math.max(0.1, Math.min(viewportWidth / safeDensity / UI_WIDTH, viewportHeight / safeDensity / UI_HEIGHT));
+}
+
+export function heroAnimation(heroId: string): HeroAnimationDefinition | undefined {
+  const match = /^hero_(\d+)$/.exec(heroId);
+  return match ? HERO_ANIMATIONS[match[1]] : undefined;
+}
+
+export function heroAnimationFrames(heroId: string): string[] {
+  const animation = heroAnimation(heroId);
+  const match = /^hero_(\d+)$/.exec(heroId);
+  if (!animation || !match) {
+    return [];
+  }
+  const frames: string[] = [];
+  for (let index = 0; index < animation.frameCount; index++) {
+    frames.push(`${HERO_ANIMATION_ROOT}/hero_${match[1]}/frame_${String(index).padStart(3, '0')}.png`);
+  }
+  return frames;
+}
+
+export function heroAnimationDisplaySize(heroId: string, maxSize: number): UiSize {
+  const animation = heroAnimation(heroId);
+  if (!animation) {
+    return { width: maxSize, height: maxSize };
+  }
+  const scale = maxSize / Math.max(animation.width, animation.height);
+  return { width: animation.width * scale, height: animation.height * scale };
 }
 
 export function heroPortrait(heroId: string): string {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { heroDefinitions, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
-import { UI_ROOT, WORLD_CHAPTER_ART, WORLD_NODES, heroPortrait, uiScale, worldNodeRect } from '../entry/src/main/ets/ui/uiLayout';
+import { UI_ROOT, WORLD_CHAPTER_ART, WORLD_NODES, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait, uiScale, worldNodeRect } from '../entry/src/main/ets/ui/uiLayout';
 
 const RAW = 'entry/src/main/resources/rawfile';
 
@@ -51,6 +51,39 @@ test('keeps all original entrance portraits available with the correct hero mapp
   for (const item of [...skills, ...towerDefinitions]) {
     assert.ok(existsSync(`${RAW}/${item.asset}`), item.asset);
   }
+});
+
+test('ships complete RGBA UI Spine loops with undistorted hero previews', () => {
+  let totalFrames = 0;
+  for (const hero of heroDefinitions) {
+    const animation = heroAnimation(hero.id)!;
+    const frames = heroAnimationFrames(hero.id);
+    assert.ok(animation, hero.id);
+    assert.equal(frames.length, animation.frameCount, hero.id);
+    assert.equal(frames[0], `game_assets/hero_animations/hero_${hero.sourceId}/frame_000.png`);
+    assert.equal(frames[frames.length - 1],
+      `game_assets/hero_animations/hero_${hero.sourceId}/frame_${String(animation.frameCount - 1).padStart(3, '0')}.png`);
+    for (const frame of frames) {
+      assert.ok(existsSync(`${RAW}/${frame}`), frame);
+    }
+    const png = readFileSync(`${RAW}/${frames[0]}`);
+    assert.deepEqual(Array.from(png.subarray(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.equal(png.readUInt32BE(16), animation.width, hero.id);
+    assert.equal(png.readUInt32BE(20), animation.height, hero.id);
+    assert.equal(png[25], 6, hero.id);
+    const display = heroAnimationDisplaySize(hero.id, 112);
+    assert.ok(Math.max(display.width, display.height) <= 112.000001, hero.id);
+    assert.ok(Math.abs(display.width / display.height - animation.width / animation.height) < 0.000001, hero.id);
+    totalFrames += frames.length;
+  }
+  assert.equal(totalFrames, 950);
+  assert.equal(heroAnimation('hero_9999'), undefined);
+  assert.deepEqual(heroAnimationFrames('hero_9999'), []);
+  assert.deepEqual(heroAnimationDisplaySize('hero_9999', 112), { width: 112, height: 112 });
+  const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
+  assert.match(entrance, /ImageAnimator\(\)/);
+  assert.match(entrance, /[.]iterations\(-1\)/);
+  assert.match(entrance, /buildHeroAnimation/);
 });
 
 test('uses ArkTS supported component state and builder syntax', () => {
