@@ -13,6 +13,8 @@
 - `entry/src/main/ets/game/engine.ts`：固定步长战斗、路线、索敌、伤害、合成、英雄与技能。
 - `entry/src/main/ets/game/BattleView.ets`：战斗交互与 ArkUI HUD。
 - `entry/src/main/ets/game/renderer.ets`：Canvas 地图、单位和弹道绘制。
+- `entry/src/main/ets/game/heroAnimationClock.ts`：可测试的待机/攻击/倒地图集播放时钟。
+- `entry/src/main/ets/game/heroAnimation.ets`：按当前英雄懒加载、绘制和释放战斗图集。
 - `entry/src/main/ets/pages/`：启动后的页面与导航。
 - `test/engine.test.ts`、`test/original-content.test.ts`：核心回归测试。
 
@@ -22,10 +24,12 @@
 - 生成器：`D:\my_projects\xbbxz\.tmp\generate-original-data.mjs`；在仓库根目录运行 `node ../.tmp/generate-original-data.mjs`。
 - 旧 OBB 地图数据：`.tmp\obb\assets\bundle\res_map.1558643918` 与 `scene_*. *` bundle；按真实 MapData 结构解析，不用固定偏移 64。
 - 已接入 rawfile 资源位于 `entry/src/main/resources/rawfile/game_assets/`；动态 `$rawfile` 路径已通过 CI。
-- 24 个英雄战斗立绘位于 `game_assets/heroes/hero_<sourceId>.png`，来自新版 APK 原生 `IconBig`/大幅预览 Sprite；狗 11/12 按 `Model/IconBig` 身份纠正。当前是固定姿态原版立绘，不是 Spine 动画。
-- 英雄 UI Spine 与原版战斗 Model 是两套独立资源：`res_ui_element.2449596237` 含 24 套 `SkeletonGraphic`、Spine 3.8.93 JSON/atlas/PNG，仅用于界面；`res_hero/res_hero2` 各含 12 个 Unity 3D Humanoid 蒙皮 prefab、Avatar/BindPose/Animator/AOC，各 70 个 Clip、60 个 MuscleClip。战斗 Lua 通过 `Animator.Play` 直接使用 `idle`、`attack`、`fall`；`born` 属于英雄获得/升级 UI，不属于当前战斗状态映射。普通攻击是否触发 `attack` 仍需结合 Animator Controller/Clip 核实。UI Spine 不得冒充战斗 Model。
-- 英雄 `awake` 对 `BulletType=2`（`BTYPE_MACHINEGUN`）或 `5`（`BTYPE_CONS_FIRE`）设置 Animator Bool `consattack=true` 后播放 `idle`；当前配置中猫 1–6、企鹅 8003/8004 为类型 5，狗 7–12 为类型 1，其余英雄为类型 0。普通 `yield_ai` 调用 `fire(target, enemys)` 不传动画参数，不会显式 `Play('attack')`；带动画参数的特殊开火与英雄技能才会显式播放 `attack`，普通攻击实际表现仍需结合 Animator Controller/Clip 核实。`on_die` 播放 `fall` 并发送 PVP 死亡消息，不能据此把普通关卡失败直接等同于英雄 `fall`。
+- 24 个英雄战斗立绘位于 `game_assets/heroes/hero_<sourceId>.png`，来自新版 APK 原生 `IconBig`/大幅预览 Sprite；狗 11/12 按 `Model/IconBig` 身份纠正。立绘只作为战斗图集缺失时的回退，不作为最终 3D 战斗表现。
+- 英雄 UI Spine 与原版战斗 Model 是两套独立资源：`res_ui_element.2449596237` 含 24 套 `SkeletonGraphic`、Spine 3.8.93 JSON/atlas/PNG，仅用于界面；`res_hero/res_hero2` 各含 12 个 Unity 3D Humanoid 蒙皮 prefab、Avatar/BindPose/Animator/AOC，各 70 个 Clip、60 个 MuscleClip。UI Spine 不得冒充战斗 Model。
+- 已核对战斗 AOC：`idle→idle`、`attack→attack`、`born→show`、`prepare→attack_idle`、`fall→die`；Animator 参数为 `consattack`、`attacking`、`prepare`。`play_animation(name)` 等价于 `Animator.Play(name,0,0)` 后 `Update(0)`。鸿蒙当前普通开火不显式切 `attack`，仅在主动技能施放成功时播放；`on_die` 的 `fall` 不能直接套到普通关卡失败。禁止仅凭目标 x 坐标翻转整个英雄，原版 `face` 只调整枪口朝向。
+- 英雄放置原值为 `localScale=1.35`、根部 `air_pos.y=18`。CPU 蒙皮使用 `skin = inverse(meshWorld) * boneWorld * bindPose`，法线用 `inverse(skin[:3,:3]).T`；最终顶点再乘 `meshWorld`。相机为 maps 1–11 ortho size 70、map 12 size 75 的等距正交相机。导出器必须按当前 Animator 的模型子树选择 SkinnedMeshRenderer，不能取 bundle 内第一个渲染器。
 - 24 套 UI Spine 已离线烘为 950 张 RGBA PNG，位于 `game_assets/hero_animations/hero_<sourceId>/`，15 fps、最长边 192 px、共 33.16 MiB；主界面当前英雄与英雄选择面板已用 `ImageAnimator` 接入，未选中项保留静态原版头像，显示尺寸按帧宽高比缩放。
+- 战斗图集运行时契约：`game_assets/hero_battle_animations/hero_<sourceId>/hero_<sourceId>.json` 引用同目录 `idle/attack/fall.png`；只加载当前英雄，切页释放全部位图。`idle` 循环，`attack` 播放一次后回待机，`fall` 保持末帧；准备和战斗阶段更新，暂停及结算阶段冻结，战斗 2× 速同步缩放动画增量。清单或图集缺失时回退到原版战斗立绘。
 - 12 张原版地图背景位于 `game_assets/maps/`，由新版 APK `scene_old.450580014` 的原生场景网格、材质、纹理和正交相机静态渲染为 960×540 RGBA；1–11 按 `prop_map` 映射到 16 章，12 为春节场景资源。现有 1/3/5 与旧提取结果逐像素一致；静态光照为近似值，未包含运行时粒子、水效和动态动画。
 - 本地 WAV 已替换旧占位 OGG；当前战斗音效映射仍为近似匹配。
 - SLua `SETLIST` 的 `B` 是 50 项块号、`C` 是数量；提取器不能按标准 Lua 5.1 的字段顺序解释。
@@ -58,7 +62,7 @@
 
 ## 尚未完成
 
-- 原版 3D 战斗英雄骨骼动画：需 Humanoid 解码/重定向、CPU 蒙皮与粒子渲染。
+- 原版 3D 战斗英雄图集与粒子效果：骨架/AOC/CPU 蒙皮管线已打通，正在完成 24 英雄批量离线打包；运行时懒加载已接入但尚未随完整资源验证。
 - 地图运行时粒子、水效、动态光照与春节活动场景。
 - 1800 关平衡模拟与鸿蒙实机视觉验证。
 
@@ -67,4 +71,5 @@
 - Workflow：`.github/workflows/build.yml`，Ubuntu 24.04、JDK 17、CLI 5.1.0.840。
 - 产物：`harmonyos-build-logs`、`harmonyos-hap-debug`、`harmonyos-app-debug`。
 - 用完整 SHA 查询公开 run；artifact 下载要求登录时不绕过认证。
+- 提交 `571086d0e7119a05c8e68f1a04cb217fc2c32b01` 的 run `46180573722` 已成功生成 HAP/APP；Windows CLI `5.1.0.849` 本地 HAP 构建同样通过。编译通过不代表鸿蒙实机视觉一致。
 - 预览元数据放仓库外 `D:\my_projects\xbbxz\preview\run-<id>`。

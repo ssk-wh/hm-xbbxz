@@ -38,6 +38,8 @@ description: 将小兵别嚣张新版 APK 静态复刻为 HarmonyOS NEXT 离线 
 - 存档用 preferences，资源用 `resourceManager`，音效用本地 AudioKit/MediaKit。
 - 炮塔 AF 间隔为 `AF * 0.05` 秒；射程先乘 `0.1`，再乘 `225 / 56`；英雄攻击间隔优先用 `AtkDelay`。
 - 地图按敌人 `lineType` 选择陆路、空中或分支路线；保留原表视口外坐标，不擅自修正。
+- 战斗英雄图集只加载当前英雄；普通开火不强制 `attack`，主动技能成功才切换，普通关卡失败不映射 `fall`。
+- Unity bundle 含多个英雄时，必须按当前 Animator 的子树选 SkinnedMeshRenderer；取第一个渲染器会串骨架、贴图和动画路径。
 
 ## CI 元数据脚本
 
