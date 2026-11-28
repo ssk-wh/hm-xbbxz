@@ -88,9 +88,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          hvigorw clean --no-daemon
-          hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
-          hvigorw assembleApp --mode project -p product=default -p buildMode=debug --no-daemon
+          mkdir -p build-logs
+          hvigorw clean --no-daemon 2>&1 | tee build-logs/clean.log
+          hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon 2>&1 | tee build-logs/hap.log
+          hvigorw assembleApp --mode project -p product=default -p buildMode=debug --no-daemon 2>&1 | tee build-logs/app.log
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harmonyos-build-logs
+          path: build-logs/
+          retention-days: 14
 
       - name: Collect artifacts and checksums
         shell: bash
