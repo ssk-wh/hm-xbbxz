@@ -57,9 +57,9 @@ struct Index {
 
       Scroll() {
         Column() {
-          ForEach(levels, (level) => {
+          ForEach(levels, (level: LevelDefinition) => {
             this.buildLevelCard(level);
-          }, (level) => level.id)
+          }, (level: LevelDefinition) => level.id)
         }
         .width('100%')
         .padding({ left: 20, right: 20, bottom: 24 })
