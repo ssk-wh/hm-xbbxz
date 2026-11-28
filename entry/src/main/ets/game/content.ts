@@ -16,6 +16,8 @@ import {
   originalHeroes,
   originalLevels,
   originalMaps,
+  OriginalEnemy,
+  OriginalLevel,
   originalTowerAttributes,
   originalTowerCards,
 } from './originalData';
@@ -25,7 +27,7 @@ const TOWER_ATTACK_INTERVAL_SCALE = 0.05;
 const MAP_PROJECTION_SCALE = 225 / 56;
 const ATTACK_RANGE_SCALE = MAP_PROJECTION_SCALE * 0.1;
 const ENEMY_SPEED_SCALE = 6;
-const SPAWN_INTERVAL = 0.65;
+const ENEMY_INTERVAL_DIST = 6;
 const TOWER_ASSET_ROOT = 'game_assets/towers';
 const ENEMY_ASSETS: Record<string, string> = {
   'enemy/tank': 'enemy_01_tank_preview.png',
@@ -578,27 +580,46 @@ function createChapterLayouts(): ChapterLayout[] {
 
 const CHAPTER_LAYOUTS: ChapterLayout[] = createChapterLayouts();
 
-function createSpawnGroups(enemyId: string, count: number, boss: boolean): SpawnGroup[] {
-  if (count <= 0) {
-    return [];
+function createSpawnGroups(source: OriginalLevel): SpawnGroup[] {
+  const groups: SpawnGroup[] = [];
+  let startTime = 0;
+  let previousEnemy: OriginalEnemy | undefined;
+  for (const symbol of source.sequence) {
+    const monsterIndex = symbol.charCodeAt(0) - 97;
+    const sourceEnemyId = symbol === 's'
+      ? source.bossId
+      : source.monsterIds[monsterIndex];
+    if (!sourceEnemyId) {
+      continue;
+    }
+    const enemy = originalEnemies.find((item) => item.id === sourceEnemyId);
+    if (!enemy) {
+      continue;
+    }
+    if (previousEnemy) {
+      startTime += (ENEMY_INTERVAL_DIST + previousEnemy.radius + enemy.radius) / previousEnemy.speed;
+    }
+    groups.push({
+      enemyId: `enemy_${enemy.id}`,
+      count: 1,
+      startTime,
+      interval: 0,
+    });
+    if (symbol !== 's') {
+      previousEnemy = enemy;
+    }
   }
-  return [{
-    enemyId,
-    count,
-    startTime: 0,
-    interval: boss ? 1 : SPAWN_INTERVAL,
-  }];
+  return groups;
 }
 
 function createLevelDefinitions(): LevelDefinition[] {
   return originalLevels.map((source) => {
     const layout = CHAPTER_LAYOUTS[source.chapter - 1];
     const bossLevel = source.type === 1 || source.bossId > 0;
-    const enemyId = bossLevel ? `enemy_${source.bossId}` : `enemy_${source.monsterId}`;
     const enemySourceId = bossLevel ? source.bossId : source.monsterId;
     const enemy = originalEnemies.find((item) => item.id === enemySourceId);
     const hpScale = (enemy?.hpAdjust ?? 100) / 100 * source.lvAdjust / 100;
-    const groups = createSpawnGroups(enemyId, source.sequence.length, bossLevel);
+    const groups = createSpawnGroups(source);
     const waves = groups.length > 0
       ? [{
         id: '1',

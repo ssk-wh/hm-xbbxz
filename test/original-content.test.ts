@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { chapters, enemyDefinitions, heroDefinitions, levels, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
-import { originalHeroes, originalTowerAttributes } from '../entry/src/main/ets/game/originalData';
+import { originalEnemies, originalHeroes, originalLevels, originalTowerAttributes } from '../entry/src/main/ets/game/originalData';
 import { GameEngine } from '../entry/src/main/ets/game/engine';
 import { LevelDefinition } from '../entry/src/main/ets/game/model';
 
@@ -22,7 +22,8 @@ test('ships the verified sixteen chapters and original roster', () => {
   assert.equal(towerDefinitions.length, 24);
   assert.equal(enemyDefinitions.length, 63);
   assert.equal(heroDefinitions.length, 24);
-  assert.equal(levels[0].waves[0].groups[0].count, 10);
+  assert.equal(levels[0].waves[0].groups.length, 10);
+  assert.ok(levels[0].waves[0].groups.every((group) => group.count === 1));
   assert.equal(levels[0].slots.length, 1);
   assert.equal(levels[4].bossLevel, true);
   assert.equal(levels[4].waves[0].groups[0].enemyId, 'enemy_1');
@@ -39,6 +40,49 @@ test('ships the verified sixteen chapters and original roster', () => {
   assert.ok(enemyDefinitions.every((enemy) => enemy.asset.length === 0 ||
     existsSync(`entry/src/main/resources/rawfile/${enemy.asset}`)));
   assert.ok(skills.every((skill) => existsSync(`entry/src/main/resources/rawfile/${skill.asset}`)));
+});
+
+test('expands mixed enemy sequences with original distance based timing', () => {
+  const groups = levels[30].waves[0].groups;
+  const motor = originalEnemies.find((enemy) => enemy.id === 5)!;
+  const soldier = originalEnemies.find((enemy) => enemy.id === 3)!;
+  assert.deepEqual(groups.slice(0, 4).map((group) => group.enemyId), [
+    'enemy_5', 'enemy_5', 'enemy_5', 'enemy_5',
+  ]);
+  assert.deepEqual(groups.slice(4).map((group) => group.enemyId),
+    Array<string>(8).fill('enemy_3'));
+  assert.ok(groups.every((group) => group.count === 1));
+  assert.equal(groups[0].startTime, 0);
+  const motorInterval = (6 + motor.radius + motor.radius) / motor.speed;
+  assert.ok(Math.abs(groups[1].startTime - motorInterval) < 0.000001);
+  assert.ok(Math.abs(groups[3].startTime - motorInterval * 3) < 0.000001);
+  const transition = groups[3].startTime + (6 + motor.radius + soldier.radius) / motor.speed;
+  assert.ok(Math.abs(groups[4].startTime - transition) < 0.000001);
+  const soldierInterval = (6 + soldier.radius + soldier.radius) / soldier.speed;
+  assert.ok(Math.abs(groups[11].startTime - transition - soldierInterval * 7) < 0.000001);
+});
+
+test('creates one spawn per recovered sequence character', () => {
+  for (let index = 0; index < originalLevels.length; index++) {
+    const expected = originalLevels[index].sequence.replace(/[^abcds]/g, '').length;
+    assert.equal(levels[index].waves[0].groups.length, expected, `level ${index + 1}`);
+  }
+  const bossGroups = levels[4].waves[0].groups;
+  assert.equal(bossGroups.length, 1);
+  assert.equal(bossGroups[0].enemyId, 'enemy_1');
+  assert.equal(bossGroups[0].startTime, 0);
+});
+
+test('keeps original land air and branch identities in mixed sequences', () => {
+  const airGroups = levels[110].waves[0].groups;
+  assert.equal(airGroups[0].enemyId, 'enemy_6');
+  assert.equal(airGroups[1].enemyId, 'enemy_3');
+  assert.equal(enemyDefinitions.find((enemy) => enemy.id === 'enemy_6')?.lineType, 1);
+  assert.equal(enemyDefinitions.find((enemy) => enemy.id === 'enemy_3')?.lineType, 0);
+  const branchGroups = levels[125].waves[0].groups;
+  assert.equal(branchGroups[0].enemyId, 'enemy_5');
+  assert.equal(branchGroups[1].enemyId, 'enemy_23');
+  assert.equal(enemyDefinitions.find((enemy) => enemy.id === 'enemy_23')?.lineType, 2);
 });
 
 test('uses the recovered starting coins level rewards and full skill energy', () => {
