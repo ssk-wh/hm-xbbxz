@@ -7,7 +7,7 @@ export interface LevelRecord {
 
 export class PlayerProfile {
   unlockedLevel: number = 1;
-  selectedHero: string = 'rooster';
+  selectedHero: string = 'hero_1';
   soundEnabled: boolean = true;
   musicEnabled: boolean = true;
   completedLevels: string[] = [];

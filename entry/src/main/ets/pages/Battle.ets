@@ -1,6 +1,7 @@
+import { common } from '@kit.AbilityKit';
 import { router } from '@kit.ArkUI';
-import { enemyDefinitions, levels, skills, towerDefinitions } from '../game/content';
-import { LevelDefinition } from '../game/model';
+import { enemyDefinitions, heroDefinitions, levels, skills, towerDefinitions } from '../game/content';
+import { HeroDefinition, LevelDefinition } from '../game/model';
 import { PlayerProfile } from '../game/profile';
 import { ProfileStore } from '../game/storage';
 import { BattleView } from '../game/BattleView';
@@ -9,16 +10,23 @@ import { BattleView } from '../game/BattleView';
 @Component
 struct BattlePage {
   @State private level: LevelDefinition = levels[0];
+  @State private hero: HeroDefinition = heroDefinitions[0];
   private profile: PlayerProfile = new PlayerProfile();
+  private store: ProfileStore | undefined;
 
   aboutToAppear(): void {
-    this.profile = new ProfileStore().load();
+    this.store = new ProfileStore(getContext(this) as common.Context);
+    this.profile = this.store.load();
     const params = router.getParams() as Record<string, string>;
     const value = params ? params['levelId'] : undefined;
     const levelId = typeof value === 'string' ? value : '';
     const level = levels.find((item) => item.id === levelId);
     if (level) {
       this.level = level;
+    }
+    const hero = heroDefinitions.find((item) => item.id === this.profile.selectedHero);
+    if (hero) {
+      this.hero = hero;
     }
   }
 
@@ -28,6 +36,7 @@ struct BattlePage {
       towerDefinitions: towerDefinitions,
       enemyDefinitions: enemyDefinitions,
       skills: skills,
+      hero: this.hero,
       soundEnabled: this.profile.soundEnabled,
     })
   }

@@ -7,7 +7,9 @@ import {
   BattleEvent,
   BattlePhase,
   EnemyDefinition,
+  HeroDefinition,
   LevelDefinition,
+  Point,
   SkillDefinition,
   TowerDefinition,
 } from './model';
@@ -16,6 +18,7 @@ import { BattleRenderer } from './renderer';
 
 const SOUND_FILES: Map<string, string> = new Map([
   ['build', 'audio/build.ogg'],
+  ['merge', 'audio/upgrade.ogg'],
   ['upgrade', 'audio/upgrade.ogg'],
   ['sell', 'audio/sell.ogg'],
   ['shoot', 'audio/shoot.ogg'],
@@ -34,6 +37,7 @@ export struct BattleView {
   @Prop towerDefinitions: TowerDefinition[];
   @Prop enemyDefinitions: EnemyDefinition[];
   @Prop skills: SkillDefinition[];
+  @Prop hero: HeroDefinition;
   @Prop soundEnabled: boolean;
 
   @State gold: number = 0;
@@ -45,8 +49,9 @@ export struct BattleView {
   @State selectedBuildId: string = '';
   @State selectedTowerName: string = '';
   @State selectedTowerLevel: number = 0;
-  @State upgradeCost: number = -1;
-  @State sellValue: number = 0;
+  @State mergeReady: boolean = false;
+  @State skillEnergy: number = 0;
+  @State dragging: boolean = false;
   @State resultHandled: boolean = false;
 
   private readonly settings: RenderingContextSettings = new RenderingContextSettings(true);
@@ -54,6 +59,7 @@ export struct BattleView {
   private engine: GameEngine = this.createEngine();
   private assets?: GameAssets;
   private renderer?: BattleRenderer;
+  private store: ProfileStore | undefined;
   private readonly audio: GameAudio = new GameAudio();
   private frameId: number = 0;
   private lastTimestamp: number = 0;
@@ -62,6 +68,7 @@ export struct BattleView {
 
   aboutToAppear(): void {
     const context = getContext(this) as common.Context;
+    this.store = new ProfileStore(context);
     this.assets = new GameAssets(context);
     this.renderer = new BattleRenderer(this.canvasContext, this.assets);
     this.audio.setEnabled(this.soundEnabled);
@@ -92,6 +99,7 @@ export struct BattleView {
     for (const skill of this.skills) {
       paths.push(skill.asset);
     }
+    paths.push(this.hero.asset);
     await this.assets?.load(paths.filter((path) => path.length > 0));
     if (this.disposed) {
       return;
@@ -138,7 +146,7 @@ export struct BattleView {
         }
         .position({ x: 18, y: '92%' })
       }
-      if (this.selectedSlotId.length > 0) {
+      if (this.selectedSlotId.length > 0 && !this.dragging) {
         this.buildTowerPanel();
       }
       if (this.phase === 'paused') {
@@ -230,18 +238,17 @@ export struct BattleView {
                 .fontSize(16)
                 .fontWeight(FontWeight.Bold)
                 .fontColor('#ffffff')
-              Text(`${item.cost}`)
-                .fontSize(18)
-                .fontColor('#ffd76f')
+              Text(item.description)
+                .fontSize(12)
+                .fontColor('#b9c8ce')
                 .margin({ top: 2 })
             }
-            .width(104)
+            .width(116)
             .padding({ top: 10, bottom: 10 })
             .margin({ right: 8 })
             .backgroundColor(this.selectedBuildId === item.id ? '#CC80602D' : '#CC152420')
             .borderRadius(14)
             .border({ width: 2, color: this.selectedBuildId === item.id ? '#ffd76f' : '#44534d' })
-            .opacity(this.gold >= item.cost ? 1 : 0.45)
             .onClick(() => {
               this.engine.selectBuild(item.id);
               this.syncUi();
@@ -252,7 +259,7 @@ export struct BattleView {
       .scrollBar(BarState.Off)
       .width('70%')
 
-      Button(`开始第 ${this.wave} 波`)
+      Button('开始战斗')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .height(54)
@@ -275,19 +282,21 @@ export struct BattleView {
           Text(skill.name)
             .fontSize(15)
             .fontColor('#ffffff')
-          Text(this.getSkillCooldown(skill.id) > 0 ? `${Math.ceil(this.getSkillCooldown(skill.id))}s` : '就绪')
+          Text(this.getSkillStatus(skill))
             .fontSize(14)
             .fontColor('#9ee8ff')
         }
-        .width(78)
+        .width(92)
         .padding({ top: 8, bottom: 8 })
         .margin({ right: 8 })
         .backgroundColor('#CC152420')
         .borderRadius(12)
-        .opacity(this.getSkillCooldown(skill.id) > 0 ? 0.45 : 1)
+        .opacity(this.isSkillUnlocked(skill) && this.getSkillCooldown(skill.id) <= 0 ? 1 : 0.45)
         .onClick(() => {
-          this.engine.castSkill(skill.id);
-          this.syncUi();
+          if (this.isSkillUnlocked(skill)) {
+            this.engine.castSkill(skill.id);
+            this.syncUi();
+          }
         })
       }, (skill: SkillDefinition) => skill.id)
     }
@@ -301,17 +310,15 @@ export struct BattleView {
         .fontWeight(FontWeight.Bold)
         .fontColor('#ffffff')
       Row() {
-        Button(this.upgradeCost >= 0 ? `升级 ${this.upgradeCost}` : '已满级')
-          .enabled(this.upgradeCost >= 0 && this.gold >= this.upgradeCost)
+        Button(this.mergeReady ? `合成 Lv.${this.selectedTowerLevel + 1}` : '寻找同阶炮塔')
+          .enabled(this.mergeReady)
           .onClick(() => {
-            this.engine.upgradeSelected();
-            this.syncUi();
-          })
-        Button(`出售 +${this.sellValue}`)
-          .margin({ left: 10 })
-          .onClick(() => {
-            this.engine.sellSelected();
-            this.syncUi();
+            const selected = this.engine.selectedTower;
+            const target = selected ? this.engine.findMergeTarget(selected.slotId) : undefined;
+            if (selected && target) {
+              this.engine.moveOrMerge(selected.slotId, target.slotId);
+              this.syncUi();
+            }
           })
         Button('关闭')
           .margin({ left: 10 })
@@ -321,6 +328,10 @@ export struct BattleView {
           })
       }
       .margin({ top: 10 })
+      Text('拖动同种、同阶炮塔进行合成')
+        .fontSize(13)
+        .fontColor('#b9c8ce')
+        .margin({ top: 10 })
     }
     .position({ x: '50%', y: '58%' })
     .translate({ x: '-50%' })
@@ -354,8 +365,8 @@ export struct BattleView {
   @Builder
   private buildResultOverlay() {
     Column() {
-      Text(this.phase === 'victory' ? '战斗胜利' : '战斗失败')
-        .fontSize(38)
+      Text(this.phase === 'victory' ? '战斗胜利' : '指挥官，敌军太强大啦，挑战失败！')
+        .fontSize(this.phase === 'victory' ? 38 : 26)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.phase === 'victory' ? '#ffd76f' : '#ff8c82')
       Text(this.phase === 'victory'
@@ -382,11 +393,43 @@ export struct BattleView {
   }
 
   private onBattleTouch(event?: TouchEvent): void {
-    if (!event || event.type !== TouchType.Down || event.touches.length === 0 || !this.renderer) {
+    if (!event || event.touches.length === 0 || !this.renderer) {
       return;
     }
     const touch = event.touches[0];
     const point = this.renderer.toWorld(touch.x, touch.y);
+    if (event.type === TouchType.Move && this.dragging) {
+      this.engine.updateDrag(point.x, point.y);
+      return;
+    }
+    if (event.type === TouchType.Up && this.dragging) {
+      this.engine.endDrag(this.findNearestSlot(point));
+      this.dragging = false;
+      this.syncUi();
+      return;
+    }
+    if (event.type !== TouchType.Down) {
+      return;
+    }
+    const slotId = this.findNearestSlot(point);
+    if (slotId.length === 0) {
+      return;
+    }
+    const existing = this.engine.getTowerAt(slotId);
+    if (existing && this.engine.selectedSlotId.length > 0 && this.engine.selectedSlotId !== slotId) {
+      this.engine.tapSlot(slotId);
+      this.syncUi();
+      return;
+    }
+    if (existing && this.engine.beginDrag(slotId, point.x, point.y)) {
+      this.dragging = true;
+      return;
+    }
+    this.engine.tapSlot(slotId);
+    this.syncUi();
+  }
+
+  private findNearestSlot(point: Point): string {
     let nearestId = '';
     let nearestDistance = 52;
     for (const slot of this.level.slots) {
@@ -396,10 +439,7 @@ export struct BattleView {
         nearestDistance = distance;
       }
     }
-    if (nearestId.length > 0) {
-      this.engine.tapSlot(nearestId);
-      this.syncUi();
-    }
+    return nearestId;
   }
 
   private startLoop(): void {
@@ -424,6 +464,21 @@ export struct BattleView {
     this.frameId = requestAnimationFrame((nextTimestamp: number) => this.onFrame(nextTimestamp));
   }
 
+  private isSkillUnlocked(skill: SkillDefinition): boolean {
+    return (this.level.originalLevelId ?? 0) >= (skill.unlockLevel ?? 0);
+  }
+
+  private getSkillStatus(skill: SkillDefinition): string {
+    if (!this.isSkillUnlocked(skill)) {
+      return `${skill.unlockLevel ?? 0}关解锁`;
+    }
+    const cooldown = this.getSkillCooldown(skill.id);
+    if (cooldown > 0) {
+      return `${Math.ceil(cooldown)}s`;
+    }
+    return `能量 ${Math.floor(this.skillEnergy)}%`;
+  }
+
   private getSkillCooldown(skillId: string): number {
     const state = this.engine.skillStates.find((item) => item.definitionId === skillId);
     return state ? state.cooldownRemaining : 0;
@@ -437,18 +492,17 @@ export struct BattleView {
     this.speed = this.engine.speed;
     this.selectedSlotId = this.engine.selectedSlotId;
     this.selectedBuildId = this.engine.selectedBuildId;
+    this.skillEnergy = this.engine.skillEnergy;
     const selected = this.engine.selectedTower;
     if (selected) {
       const definition = this.towerDefinitions.find((item) => item.id === selected.definitionId);
       this.selectedTowerName = definition ? definition.name : '';
       this.selectedTowerLevel = selected.level;
-      this.upgradeCost = this.engine.getUpgradeCost(selected);
-      this.sellValue = this.engine.getSellValue(selected);
+      this.mergeReady = this.engine.findMergeTarget(selected.slotId) !== undefined;
     } else {
       this.selectedTowerName = '';
       this.selectedTowerLevel = 0;
-      this.upgradeCost = -1;
-      this.sellValue = 0;
+      this.mergeReady = false;
     }
     this.handleResult();
   }
@@ -460,12 +514,14 @@ export struct BattleView {
       this.enemyDefinitions,
       this.skills,
       (event: BattleEvent) => this.handleBattleEvent(event),
+      this.hero,
     );
   }
 
   private restartBattle(): void {
     this.engine = this.createEngine();
     this.resultHandled = false;
+    this.dragging = false;
     this.lastTimestamp = 0;
     this.syncUi();
     this.renderer?.draw(this.engine);
@@ -483,7 +539,10 @@ export struct BattleView {
     if (this.phase !== 'victory') {
       return;
     }
-    const store = new ProfileStore();
+    const store = this.store;
+    if (!store) {
+      return;
+    }
     const profile = store.load();
     const stars = this.lives >= this.level.startLives ? 3 : this.lives > 0 ? 2 : 1;
     profile.recordVictory(this.level.id, stars, this.lives, this.gold);

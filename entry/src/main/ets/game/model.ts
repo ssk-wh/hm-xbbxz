@@ -27,12 +27,17 @@ export interface TowerDefinition {
   splashRadius: number;
   slowRatio: number;
   slowDuration: number;
+  poisonDamage?: number;
+  poisonDuration?: number;
+  stunDuration?: number;
   maxLevel: number;
   upgradeCosts: number[];
   damageGrowth: number[];
   rangeGrowth: number[];
   asset: string;
   projectileAsset: string;
+  sourceId?: number;
+  series?: number;
 }
 
 export interface EnemyDefinition {
@@ -47,6 +52,20 @@ export interface EnemyDefinition {
   leakDamage: number;
   asset: string;
   scale: number;
+  energy?: number;
+  boss?: boolean;
+}
+
+export interface HeroDefinition {
+  id: string;
+  name: string;
+  damage: number;
+  damageType: DamageType;
+  range: number;
+  attackInterval: number;
+  projectileSpeed: number;
+  asset: string;
+  sourceId?: number;
 }
 
 export interface SpawnGroup {
@@ -77,6 +96,10 @@ export interface LevelDefinition {
   startLives: number;
   waves: WaveDefinition[];
   recommendedPower: number;
+  chapter?: number;
+  originalLevelId?: number;
+  bossLevel?: boolean;
+  enemyHpScale?: number;
 }
 
 export type SkillKind = 'damage' | 'stun' | 'haste';
@@ -91,6 +114,11 @@ export interface SkillDefinition {
   radius: number;
   duration: number;
   asset: string;
+  energyCost?: number;
+  unlockLevel?: number;
+  damageRate?: number;
+  bossDamageRate?: number;
+  minionInstantKill?: boolean;
 }
 
 export class Enemy {
@@ -104,6 +132,8 @@ export class Enemy {
   angle: number = 0;
   slowRatio: number = 1;
   slowRemaining: number = 0;
+  poisonDamage: number = 0;
+  poisonRemaining: number = 0;
   stunRemaining: number = 0;
   hitFlash: number = 0;
   alive: boolean = true;
@@ -133,6 +163,13 @@ export class Tower {
   }
 }
 
+export class Hero {
+  definitionId: string = '';
+  cooldown: number = 0;
+  angle: number = 0;
+  attackFlash: number = 0;
+}
+
 export class Projectile {
   id: number = 0;
   towerSlotId: string = '';
@@ -147,12 +184,15 @@ export class Projectile {
   splashRadius: number = 0;
   slowRatio: number = 1;
   slowDuration: number = 0;
+  poisonDamage?: number;
+  poisonDuration?: number;
+  stunDuration?: number;
   alive: boolean = true;
 }
 
 export class VisualEffect {
   id: number = 0;
-  kind: 'hit' | 'explosion' | 'gold' | 'leak' | 'skill' | 'build';
+  kind: 'hit' | 'explosion' | 'gold' | 'leak' | 'skill' | 'build' | 'merge' = 'hit';
   x: number = 0;
   y: number = 0;
   radius: number = 0;
@@ -179,10 +219,12 @@ export interface BattleSnapshot {
   selectedBuildId: string;
   speed: number;
   elapsed: number;
+  skillEnergy: number;
 }
 
 export type BattleEventKind =
   | 'build'
+  | 'merge'
   | 'upgrade'
   | 'sell'
   | 'shoot'

@@ -46,6 +46,8 @@ export class BattleRenderer {
     this.drawPath(engine);
     this.drawSlots(engine);
     this.drawTowers(engine);
+    this.drawDraggedTower(engine);
+    this.drawHero(engine);
     this.drawEnemies(engine);
     this.drawProjectiles(engine);
     this.drawEffects(engine.effects);
@@ -59,8 +61,11 @@ export class BattleRenderer {
       return;
     }
     const gradient = this.context.createLinearGradient(0, 0, 0, engine.level.height);
-    gradient.addColorStop(0, '#274b3f');
-    gradient.addColorStop(1, '#142d2a');
+    const colors = engine.level.chapter === 2
+      ? ['#5d4438', '#2d2623']
+      : engine.level.chapter === 3 ? ['#314d62', '#172b38'] : ['#274b3f', '#142d2a'];
+    gradient.addColorStop(0, colors[0]);
+    gradient.addColorStop(1, colors[1]);
     this.context.fillStyle = gradient;
     this.context.fillRect(0, 0, engine.level.width, engine.level.height);
     this.context.fillStyle = 'rgba(255,255,255,0.035)';
@@ -134,6 +139,17 @@ export class BattleRenderer {
 
     const selected = engine.selectedTower;
     if (selected) {
+      for (const slot of engine.level.slots) {
+        if (slot.id !== selected.slotId && engine.canMerge(selected.slotId, slot.id)) {
+          this.context.beginPath();
+          this.context.arc(slot.x, slot.y, 34, 0, TAU);
+          this.context.strokeStyle = '#78f2a5';
+          this.context.lineWidth = 4;
+          this.context.setLineDash([6, 5]);
+          this.context.stroke();
+          this.context.setLineDash([]);
+        }
+      }
       const definition = engine.towerDefinitions.find((item) => item.id === selected.definitionId);
       const slot = engine.getSlot(selected.slotId);
       if (definition && slot) {
@@ -165,6 +181,9 @@ export class BattleRenderer {
 
   private drawTowers(engine: GameEngine): void {
     for (const tower of engine.towers) {
+      if (tower.slotId === engine.draggingSlotId) {
+        continue;
+      }
       const slot = engine.getSlot(tower.slotId);
       const definition = engine.towerDefinitions.find((item) => item.id === tower.definitionId);
       if (!slot || !definition) {
@@ -199,6 +218,51 @@ export class BattleRenderer {
     this.drawCircle(x, y, 12, '#f8e6b0');
   }
 
+  private drawDraggedTower(engine: GameEngine): void {
+    if (!engine.draggingSlotId) {
+      return;
+    }
+    const tower = engine.getTowerAt(engine.draggingSlotId);
+    const definition = tower
+      ? engine.towerDefinitions.find((item) => item.id === tower.definitionId)
+      : undefined;
+    if (!tower || !definition) {
+      return;
+    }
+    this.context.save();
+    this.context.globalAlpha = 0.78;
+    this.drawTower(tower, engine.dragX, engine.dragY, definition.asset, definition.id);
+    this.context.restore();
+    this.context.fillStyle = '#ffffff';
+    this.context.font = 'bold 17px sans-serif';
+    this.context.textAlign = 'center';
+    this.context.textBaseline = 'middle';
+    this.context.fillText(`${tower.level}`, engine.dragX, engine.dragY + 52);
+  }
+
+  private drawHero(engine: GameEngine): void {
+    const definition = engine.heroDefinition;
+    const start = engine.level.path[0];
+    if (!definition || !start) {
+      return;
+    }
+    const bitmap = this.assets.get(definition.asset);
+    if (bitmap) {
+      this.context.drawImage(bitmap, start.x - 48, start.y - 48, 96, 96);
+    } else {
+      this.drawCircle(start.x, start.y, 30, '#ffe083');
+      this.drawCircle(start.x, start.y, 15, '#4a3827');
+    }
+    if (engine.hero.attackFlash > 0) {
+      this.context.beginPath();
+      this.context.moveTo(start.x, start.y);
+      this.context.lineTo(start.x + Math.cos(engine.hero.angle) * 48, start.y + Math.sin(engine.hero.angle) * 48);
+      this.context.strokeStyle = '#fff3ba';
+      this.context.lineWidth = 7;
+      this.context.stroke();
+    }
+  }
+
   private drawEnemies(engine: GameEngine): void {
     for (const enemy of engine.enemies) {
       const definition = engine.enemyDefinitions.find((item) => item.id === enemy.definitionId);
@@ -212,6 +276,13 @@ export class BattleRenderer {
       this.context.fillRect(enemy.x - width / 2, y, width, 7);
       this.context.fillStyle = enemy.hp / enemy.maxHp > 0.35 ? '#67df85' : '#ff665c';
       this.context.fillRect(enemy.x - width / 2, y, width * Math.max(0, enemy.hp / enemy.maxHp), 7);
+      if (enemy.poisonRemaining > 0) {
+        this.context.beginPath();
+        this.context.arc(enemy.x, enemy.y, 28 * definition.scale, 0, TAU);
+        this.context.strokeStyle = '#89db58';
+        this.context.lineWidth = 4;
+        this.context.stroke();
+      }
     }
   }
 
@@ -272,7 +343,9 @@ export class BattleRenderer {
       } else {
         this.context.beginPath();
         this.context.arc(effect.x, effect.y, effect.radius * (0.25 + progress * 0.75), 0, TAU);
-        this.context.strokeStyle = effect.kind === 'skill' ? '#8fdcff' : '#ffe6a3';
+        this.context.strokeStyle = effect.kind === 'skill'
+          ? '#8fdcff'
+          : effect.kind === 'merge' ? '#78f2a5' : '#ffe6a3';
         this.context.lineWidth = 5 * alpha + 1;
         this.context.stroke();
       }

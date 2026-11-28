@@ -1,6 +1,7 @@
+import { common } from '@kit.AbilityKit';
 import { router } from '@kit.ArkUI';
-import { levels } from '../game/content';
-import { LevelDefinition } from '../game/model';
+import { ChapterSummary, chapters, heroDefinitions, levels } from '../game/content';
+import { HeroDefinition, LevelDefinition } from '../game/model';
 import { PlayerProfile } from '../game/profile';
 import { ProfileStore } from '../game/storage';
 
@@ -8,9 +9,11 @@ import { ProfileStore } from '../game/storage';
 @Component
 struct Index {
   @State private profile: PlayerProfile = new PlayerProfile();
-  private readonly store: ProfileStore = new ProfileStore();
+  @State private selectedChapter: number = 1;
+  private store: ProfileStore | undefined;
 
   aboutToAppear(): void {
+    this.store = new ProfileStore(getContext(this) as common.Context);
     this.profile = this.store.load();
   }
 
@@ -38,9 +41,11 @@ struct Index {
           Toggle({ type: ToggleType.Switch, isOn: this.profile.soundEnabled })
             .onChange((isOn: boolean) => {
               this.profile.soundEnabled = isOn;
-              this.store.save(this.profile).catch((error: BusinessError) => {
-                console.warn(`Unable to save profile: ${error.code}`);
-              });
+              if (this.store) {
+                this.store.save(this.profile).catch((error: BusinessError) => {
+                  console.warn(`Unable to save profile: ${error.code}`);
+                });
+              }
             })
         }
         .alignItems(VerticalAlign.Center)
@@ -55,9 +60,49 @@ struct Index {
         .textAlign(TextAlign.Center)
         .margin({ top: 10, bottom: 18 })
 
+      Text('选择出战英雄')
+        .fontSize(15)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#fff3cf')
+        .width('100%')
+        .margin({ left: 24, bottom: 8 })
+
+      Scroll(ScrollDirection.Horizontal) {
+        Row() {
+          ForEach(heroDefinitions, (hero: HeroDefinition) => {
+            Text(hero.name)
+              .fontSize(14)
+              .fontColor('#ffffff')
+              .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+              .margin({ right: 8 })
+              .backgroundColor(this.profile.selectedHero === hero.id ? '#CC80602D' : '#CC152420')
+              .borderRadius(14)
+              .border({ width: 2, color: this.profile.selectedHero === hero.id ? '#ffd76f' : '#44534d' })
+              .onClick(() => this.selectHero(hero))
+          }, (hero: HeroDefinition) => hero.id)
+        }
+        .padding({ left: 20 })
+      }
+      .scrollBar(BarState.Off)
+      .width('100%')
+
+      Row() {
+        ForEach(chapters, (chapter: ChapterSummary) => {
+          Button(`第${chapter.id}章 ${chapter.name}`)
+            .fontSize(14)
+            .margin({ right: 8 })
+            .backgroundColor(this.selectedChapter === chapter.id ? '#CC80602D' : '#CC152420')
+            .onClick(() => {
+              this.selectedChapter = chapter.id;
+            })
+        }, (chapter: ChapterSummary) => `${chapter.id}`)
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 12, bottom: 12 })
+
       Scroll() {
         Column() {
-          ForEach(levels, (level: LevelDefinition) => {
+          ForEach(this.getVisibleLevels(), (level: LevelDefinition) => {
             this.buildLevelCard(level);
           }, (level: LevelDefinition) => level.id)
         }
@@ -95,16 +140,16 @@ struct Index {
         .margin({ top: 10 })
 
       Row() {
-        Text(`${level.waves.length} 波`)
+        Text(`敌军 ${this.enemyCount(level)}`)
           .fontSize(14)
           .fontColor('#d7b96d')
-        Text(`初始金币 ${level.startGold}`)
-          .fontSize(14)
-          .fontColor('#9fb0b8')
-          .margin({ left: 16 })
         Text(`生命 ${level.startLives}`)
           .fontSize(14)
           .fontColor('#9fb0b8')
+          .margin({ left: 16 })
+        Text(level.bossLevel ? '敌将关' : '普通关')
+          .fontSize(14)
+          .fontColor(level.bossLevel ? '#ff9b8f' : '#9fb0b8')
           .margin({ left: 16 })
       }
       .width('100%')
@@ -115,7 +160,7 @@ struct Index {
           .fontSize(15)
           .fontColor('#ffd76f')
         Blank()
-        Text(this.isUnlocked(level) ? '进入关卡 ›' : `完成第 ${this.levelNumber(level) - 1} 章解锁`)
+        Text(this.isUnlocked(level) ? '进入关卡 ›' : `完成第 ${this.levelNumber(level) - 1} 关解锁`)
           .fontSize(16)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.isUnlocked(level) ? '#ffffff' : '#66747b')
@@ -135,6 +180,29 @@ struct Index {
         this.openLevel(level.id);
       }
     })
+  }
+
+  private getVisibleLevels(): LevelDefinition[] {
+    return levels.filter((level) => (level.chapter ?? 1) === this.selectedChapter);
+  }
+
+  private enemyCount(level: LevelDefinition): number {
+    let count = 0;
+    for (const wave of level.waves) {
+      for (const group of wave.groups) {
+        count += group.count;
+      }
+    }
+    return count;
+  }
+
+  private selectHero(hero: HeroDefinition): void {
+    this.profile.selectedHero = hero.id;
+    if (this.store) {
+      this.store.save(this.profile).catch((error: BusinessError) => {
+        console.warn(`Unable to save profile: ${error.code}`);
+      });
+    }
   }
 
   private isUnlocked(level: LevelDefinition): boolean {

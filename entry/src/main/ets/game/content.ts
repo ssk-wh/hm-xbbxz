@@ -1,212 +1,160 @@
 import {
   EnemyDefinition,
+  HeroDefinition,
   LevelDefinition,
+  Point,
   SkillDefinition,
+  SlotDefinition,
+  SpawnGroup,
   TowerDefinition,
 } from './model';
+import {
+  originalEnemies,
+  originalHeroes,
+  originalLevels,
+  originalSkills,
+  originalTowerAttributes,
+  originalTowerCards,
+} from './originalData';
 
-export const towerDefinitions: TowerDefinition[] = [
-  {
-    id: 'archer',
-    name: '弓箭手',
-    description: '单体物理攻击，升级后提升伤害与射程。',
-    cost: 70,
-    damage: 24,
-    damageType: 'physical',
-    range: 155,
-    attackInterval: 0.55,
+// The original AF unit is not recovered; ten seconds preserves its relative cadence.
+const ATTACK_FREQUENCY_WINDOW = 10;
+const ENEMY_SPEED_SCALE = 6;
+const SPAWN_INTERVAL = 0.65;
+
+const BASE_ENEMY_HP: Record<number, number> = {
+  1: 220,
+  2: 180,
+  3: 55,
+  4: 160,
+  5: 70,
+  6: 85,
+  7: 240,
+  8: 260,
+  9: 190,
+  10: 75,
+  11: 280,
+  12: 210,
+  13: 320,
+  14: 420,
+};
+
+function createTowerDefinitions(): TowerDefinition[] {
+  return originalTowerCards.map((card, index) => {
+    const rows = originalTowerAttributes[index];
+    const first = rows[0];
+    const damageGrowth: number[] = [];
+    const rangeGrowth: number[] = [];
+    for (let level = 1; level < rows.length; level++) {
+      damageGrowth.push(rows[level][0] - rows[level - 1][0]);
+      rangeGrowth.push(rows[level][2] - rows[level - 1][2]);
+    }
+    const effectId = first[4];
+    const effectValue = first[5];
+    const splashRadius = card.id === 14
+      ? 1000
+      : card.type === 2 || card.id === 24 || card.id === 26 || card.id === 34 || card.id === 36
+        ? 70
+        : 0;
+    return {
+      id: `tower_${card.id}`,
+      name: card.name,
+      description: card.description,
+      cost: 0,
+      damage: first[0],
+      damageType: card.type === 3 || card.type === 4 ? 'magic' : 'physical',
+      range: first[2],
+      attackInterval: ATTACK_FREQUENCY_WINDOW / Math.max(1, first[1]),
+      projectileSpeed: card.type === 2 ? 360 : 560,
+      targetMode: card.type === 2 ? 'strong' : 'first',
+      targetsFlying: true,
+      splashRadius,
+      slowRatio: effectId === 101 ? Math.max(0.1, 1 - effectValue / 100) : 1,
+      slowDuration: effectId === 101 ? 2 : 0,
+      poisonDamage: effectId === 51 && card.type === 3 ? first[3] : 0,
+      poisonDuration: effectId === 51 && card.type === 3 ? 1 : 0,
+      stunDuration: effectId === 51 && card.type === 4 ? effectValue / 100 : 0,
+      maxLevel: rows.length,
+      upgradeCosts: [],
+      damageGrowth,
+      rangeGrowth,
+      asset: '',
+      projectileAsset: '',
+      sourceId: card.id,
+      series: card.type,
+    };
+  });
+}
+
+function createEnemyDefinitions(): EnemyDefinition[] {
+  return originalEnemies.map((enemy) => {
+    const boss = enemy.id === 1 || enemy.id === 2 || enemy.id === 7 || enemy.id === 8 ||
+      enemy.id === 11 || enemy.id === 13 || enemy.id === 14;
+    return {
+      id: `enemy_${enemy.id}`,
+      name: enemy.name,
+      hp: Math.round((BASE_ENEMY_HP[enemy.id] ?? 100) * enemy.hpAdjust / 100),
+      speed: enemy.speed * ENEMY_SPEED_SCALE,
+      reward: enemy.energy,
+      armor: enemy.type === 1 ? 35 : enemy.id === 4 || enemy.id === 12 ? 25 : 5,
+      magicResist: enemy.type === 1 ? 25 : 0,
+      flying: enemy.flying,
+      leakDamage: enemy.id === 14 ? 5 : boss ? 2 : 1,
+      asset: '',
+      scale: Math.max(0.8, Math.min(1.8, enemy.radius * 0.45 + 0.5)),
+      energy: enemy.energy,
+      boss,
+    };
+  });
+}
+
+function createHeroDefinitions(): HeroDefinition[] {
+  return originalHeroes.map((hero) => ({
+    id: `hero_${hero.id}`,
+    name: hero.name,
+    damage: hero.attack,
+    damageType: hero.id >= 7000 ? 'magic' : 'physical',
+    range: hero.range,
+    attackInterval: ATTACK_FREQUENCY_WINDOW / Math.max(1, hero.attackFrequency),
     projectileSpeed: 620,
-    targetMode: 'first',
-    targetsFlying: false,
-    splashRadius: 0,
-    slowRatio: 1,
-    slowDuration: 0,
-    maxLevel: 3,
-    upgradeCosts: [60, 110],
-    damageGrowth: [18, 30],
-    rangeGrowth: [12, 18],
     asset: '',
-    projectileAsset: '',
-  },
-  {
-    id: 'mage',
-    name: '魔法师',
-    description: '魔法溅射攻击，适合对付密集地面部队。',
-    cost: 105,
-    damage: 42,
-    damageType: 'magic',
-    range: 150,
-    attackInterval: 1.05,
-    projectileSpeed: 430,
-    targetMode: 'first',
-    targetsFlying: false,
-    splashRadius: 58,
-    slowRatio: 1,
-    slowDuration: 0,
-    maxLevel: 3,
-    upgradeCosts: [90, 150],
-    damageGrowth: [30, 48],
-    rangeGrowth: [10, 16],
-    asset: '',
-    projectileAsset: '',
-  },
-  {
-    id: 'cannon',
-    name: '投石车',
-    description: '高伤害范围攻击，攻击速度较慢。',
-    cost: 135,
-    damage: 68,
-    damageType: 'physical',
-    range: 180,
-    attackInterval: 1.5,
-    projectileSpeed: 360,
-    targetMode: 'strong',
-    targetsFlying: false,
-    splashRadius: 78,
-    slowRatio: 1,
-    slowDuration: 0,
-    maxLevel: 3,
-    upgradeCosts: [120, 200],
-    damageGrowth: [48, 78],
-    rangeGrowth: [14, 22],
-    asset: '',
-    projectileAsset: '',
-  },
-  {
-    id: 'frost',
-    name: '寒冰箭',
-    description: '可攻击飞行单位，命中后降低敌人移动速度。',
-    cost: 95,
-    damage: 30,
-    damageType: 'magic',
-    range: 180,
-    attackInterval: 0.72,
-    projectileSpeed: 560,
-    targetMode: 'near',
-    targetsFlying: true,
-    splashRadius: 0,
-    slowRatio: 0.55,
-    slowDuration: 1.6,
-    maxLevel: 3,
-    upgradeCosts: [80, 140],
-    damageGrowth: [22, 36],
-    rangeGrowth: [15, 24],
-    asset: '',
-    projectileAsset: '',
-  },
-];
+    sourceId: hero.id,
+  }));
+}
 
-export const enemyDefinitions: EnemyDefinition[] = [
-  {
-    id: 'grunt',
-    name: '小兵',
-    hp: 70,
-    speed: 76,
-    reward: 8,
-    armor: 5,
-    magicResist: 0,
-    flying: false,
-    leakDamage: 1,
-    asset: '',
-    scale: 1,
-  },
-  {
-    id: 'runner',
-    name: '疾行者',
-    hp: 58,
-    speed: 128,
-    reward: 9,
-    armor: 0,
-    magicResist: 0,
-    flying: false,
-    leakDamage: 1,
-    asset: '',
-    scale: 0.9,
-  },
-  {
-    id: 'armored',
-    name: '重甲兵',
-    hp: 250,
-    speed: 52,
-    reward: 18,
-    armor: 42,
-    magicResist: 10,
-    flying: false,
-    leakDamage: 2,
-    asset: '',
-    scale: 1.15,
-  },
-  {
-    id: 'flyer',
-    name: '飞行兵',
-    hp: 105,
-    speed: 108,
-    reward: 14,
-    armor: 0,
-    magicResist: 12,
-    flying: true,
-    leakDamage: 1,
-    asset: '',
-    scale: 0.95,
-  },
-  {
-    id: 'boss',
-    name: '敌将',
-    hp: 1250,
-    speed: 38,
-    reward: 100,
-    armor: 28,
-    magicResist: 28,
-    flying: false,
-    leakDamage: 5,
-    asset: '',
-    scale: 1.5,
-  },
-];
-
-export const skills: SkillDefinition[] = [
-  {
-    id: 'strike',
-    name: '雷霆打击',
-    description: '对所有敌人造成真实伤害。',
-    kind: 'damage',
-    cooldown: 14,
-    value: 110,
-    radius: 0,
-    duration: 0,
-    asset: '',
-  },
-  {
-    id: 'freeze',
-    name: '定身',
-    description: '眩晕全场敌人。',
-    kind: 'stun',
-    cooldown: 18,
+function createSkills(): SkillDefinition[] {
+  return originalSkills.map((skill) => ({
+    id: skill.id,
+    name: skill.name,
+    description: skill.description,
+    kind: skill.id === 'ice' ? 'stun' : 'damage',
+    cooldown: 0,
     value: 0,
-    radius: 0,
-    duration: 2.5,
+    radius: skill.radius,
+    duration: skill.duration,
     asset: '',
-  },
-  {
-    id: 'rally',
-    name: '鼓舞',
-    description: '短时间内提高全体防御塔攻速。',
-    kind: 'haste',
-    cooldown: 22,
-    value: 0,
-    radius: 0,
-    duration: 6,
-    asset: '',
-  },
-];
+    energyCost: 100,
+    unlockLevel: skill.unlockLevel,
+    damageRate: 1,
+    bossDamageRate: skill.bossDamageRate,
+    minionInstantKill: true,
+  }));
+}
 
-export const levels: LevelDefinition[] = [
+interface ChapterLayout {
+  id: number;
+  name: string;
+  backgroundAsset: string;
+  path: Point[];
+  pathWidth: number;
+  slots: SlotDefinition[];
+  startLives: number;
+}
+
+const CHAPTER_LAYOUTS: ChapterLayout[] = [
   {
-    id: 'level1',
-    name: '第一章 · 村口守卫',
-    description: '布置防线，阻止敌军穿过村庄。',
-    width: 1000,
-    height: 600,
+    id: 1,
+    name: '海岛',
     backgroundAsset: '',
     path: [
       { x: -30, y: 300 },
@@ -223,64 +171,15 @@ export const levels: LevelDefinition[] = [
       { id: 'c', x: 510, y: 380 },
       { id: 'd', x: 760, y: 360 },
       { id: 'e', x: 850, y: 500 },
+      { id: 'f', x: 180, y: 400 },
+      { id: 'g', x: 560, y: 245 },
+      { id: 'h', x: 820, y: 210 },
     ],
-    startGold: 260,
     startLives: 10,
-    waves: [
-      {
-        id: '1',
-        name: '先锋',
-        clearReward: 30,
-        groups: [
-          { enemyId: 'grunt', count: 5, startTime: 0, interval: 0.9 },
-        ],
-      },
-      {
-        id: '2',
-        name: '快步推进',
-        clearReward: 35,
-        groups: [
-          { enemyId: 'grunt', count: 4, startTime: 0, interval: 0.8 },
-          { enemyId: 'runner', count: 4, startTime: 2, interval: 0.65 },
-        ],
-      },
-      {
-        id: '3',
-        name: '空中侦察',
-        clearReward: 40,
-        groups: [
-          { enemyId: 'flyer', count: 5, startTime: 0, interval: 0.8 },
-          { enemyId: 'grunt', count: 5, startTime: 1, interval: 0.7 },
-        ],
-      },
-      {
-        id: '4',
-        name: '重甲来袭',
-        clearReward: 45,
-        groups: [
-          { enemyId: 'armored', count: 4, startTime: 0, interval: 1.2 },
-          { enemyId: 'runner', count: 6, startTime: 1.5, interval: 0.55 },
-        ],
-      },
-      {
-        id: '5',
-        name: '敌将决战',
-        clearReward: 80,
-        groups: [
-          { enemyId: 'grunt', count: 6, startTime: 0, interval: 0.6 },
-          { enemyId: 'flyer', count: 4, startTime: 1, interval: 0.75 },
-          { enemyId: 'boss', count: 1, startTime: 3, interval: 1 },
-        ],
-      },
-    ],
-    recommendedPower: 100,
   },
   {
-    id: 'level2',
-    name: '第二章 · 古道伏击',
-    description: '道路更加曲折，合理利用转角集中火力。',
-    width: 1000,
-    height: 600,
+    id: 2,
+    name: '森林',
     backgroundAsset: '',
     path: [
       { x: -30, y: 100 },
@@ -300,65 +199,18 @@ export const levels: LevelDefinition[] = [
       { id: 'd', x: 650, y: 90 },
       { id: 'e', x: 870, y: 330 },
       { id: 'f', x: 900, y: 520 },
+      { id: 'g', x: 120, y: 300 },
+      { id: 'h', x: 600, y: 470 },
+      { id: 'i', x: 650, y: 285 },
+      { id: 'j', x: 880, y: 170 },
+      { id: 'k', x: 370, y: 110 },
+      { id: 'l', x: 870, y: 555 },
     ],
-    startGold: 320,
     startLives: 10,
-    waves: [
-      {
-        id: '1',
-        name: '试探',
-        clearReward: 35,
-        groups: [
-          { enemyId: 'runner', count: 6, startTime: 0, interval: 0.65 },
-        ],
-      },
-      {
-        id: '2',
-        name: '重甲开路',
-        clearReward: 40,
-        groups: [
-          { enemyId: 'armored', count: 3, startTime: 0, interval: 1 },
-          { enemyId: 'grunt', count: 8, startTime: 1, interval: 0.5 },
-        ],
-      },
-      {
-        id: '3',
-        name: '空中压制',
-        clearReward: 45,
-        groups: [
-          { enemyId: 'flyer', count: 8, startTime: 0, interval: 0.6 },
-          { enemyId: 'runner', count: 6, startTime: 2, interval: 0.45 },
-        ],
-      },
-      {
-        id: '4',
-        name: '混编突袭',
-        clearReward: 50,
-        groups: [
-          { enemyId: 'armored', count: 5, startTime: 0, interval: 0.9 },
-          { enemyId: 'flyer', count: 5, startTime: 1.5, interval: 0.7 },
-          { enemyId: 'grunt', count: 6, startTime: 2, interval: 0.55 },
-        ],
-      },
-      {
-        id: '5',
-        name: '决战古道',
-        clearReward: 90,
-        groups: [
-          { enemyId: 'runner', count: 10, startTime: 0, interval: 0.4 },
-          { enemyId: 'flyer', count: 6, startTime: 1, interval: 0.6 },
-          { enemyId: 'boss', count: 1, startTime: 3, interval: 1 },
-        ],
-      },
-    ],
-    recommendedPower: 180,
   },
   {
-    id: 'level3',
-    name: '第三章 · 王城防线',
-    description: '应对最后的猛烈进攻，守住王城。',
-    width: 1000,
-    height: 600,
+    id: 3,
+    name: '荒野',
     backgroundAsset: '',
     path: [
       { x: -30, y: 480 },
@@ -381,58 +233,86 @@ export const levels: LevelDefinition[] = [
       { id: 'e', x: 750, y: 220 },
       { id: 'f', x: 750, y: 380 },
       { id: 'g', x: 930, y: 360 },
+      { id: 'h', x: 90, y: 340 },
+      { id: 'i', x: 300, y: 90 },
+      { id: 'j', x: 530, y: 550 },
+      { id: 'k', x: 660, y: 285 },
+      { id: 'l', x: 930, y: 550 },
     ],
-    startGold: 380,
     startLives: 12,
-    waves: [
-      {
-        id: '1',
-        name: '攻城前哨',
-        clearReward: 40,
-        groups: [
-          { enemyId: 'grunt', count: 8, startTime: 0, interval: 0.5 },
-          { enemyId: 'runner', count: 4, startTime: 2, interval: 0.5 },
-        ],
-      },
-      {
-        id: '2',
-        name: '铁壁推进',
-        clearReward: 45,
-        groups: [
-          { enemyId: 'armored', count: 6, startTime: 0, interval: 0.75 },
-        ],
-      },
-      {
-        id: '3',
-        name: '天空与疾风',
-        clearReward: 50,
-        groups: [
-          { enemyId: 'flyer', count: 10, startTime: 0, interval: 0.5 },
-          { enemyId: 'runner', count: 10, startTime: 1, interval: 0.4 },
-        ],
-      },
-      {
-        id: '4',
-        name: '全面进攻',
-        clearReward: 55,
-        groups: [
-          { enemyId: 'armored', count: 5, startTime: 0, interval: 0.8 },
-          { enemyId: 'flyer', count: 6, startTime: 1, interval: 0.55 },
-          { enemyId: 'grunt', count: 10, startTime: 1.5, interval: 0.45 },
-        ],
-      },
-      {
-        id: '5',
-        name: '王城决战',
-        clearReward: 100,
-        groups: [
-          { enemyId: 'runner', count: 12, startTime: 0, interval: 0.35 },
-          { enemyId: 'armored', count: 6, startTime: 1, interval: 0.6 },
-          { enemyId: 'flyer', count: 8, startTime: 1.5, interval: 0.5 },
-          { enemyId: 'boss', count: 1, startTime: 4, interval: 1 },
-        ],
-      },
-    ],
-    recommendedPower: 260,
   },
 ];
+
+function createSpawnGroups(enemyId: string, count: number, boss: boolean): SpawnGroup[] {
+  if (count <= 0) {
+    return [];
+  }
+  return [{
+    enemyId,
+    count,
+    startTime: 0,
+    interval: boss ? 1 : SPAWN_INTERVAL,
+  }];
+}
+
+function createLevelDefinitions(): LevelDefinition[] {
+  return originalLevels.map((source) => {
+    const layout = CHAPTER_LAYOUTS[source.chapter - 1];
+    const bossLevel = source.type === 1 || source.bossId > 0;
+    const enemyId = bossLevel ? `enemy_${source.bossId}` : `enemy_${source.monsterId}`;
+    const enemySourceId = bossLevel ? source.bossId : source.monsterId;
+    const enemy = originalEnemies.find((item) => item.id === enemySourceId);
+    const hpScale = (enemy?.hpAdjust ?? 100) / 100 * source.lvAdjust / 100;
+    const groups = createSpawnGroups(enemyId, source.sequence.length, bossLevel);
+    const waves = groups.length > 0
+      ? [{
+        id: '1',
+        name: bossLevel ? '敌将决战' : '敌军来袭',
+        groups,
+        clearReward: source.gain,
+      }]
+      : [];
+    const definition: LevelDefinition = {
+      id: `level${source.id}`,
+      name: `第 ${source.id} 关`,
+      description: `${layout.name}防线 · ${bossLevel ? '阻止敌将突破' : '守住据点'}`,
+      width: 1000,
+      height: 600,
+      backgroundAsset: layout.backgroundAsset,
+      path: layout.path,
+      pathWidth: layout.pathWidth,
+      slots: layout.slots.slice(0, source.fortNum),
+      startGold: 0,
+      startLives: layout.startLives,
+      waves,
+      recommendedPower: Math.round(source.lvAdjust * source.difficultyAdjust),
+      chapter: source.chapter,
+      originalLevelId: source.id,
+      bossLevel,
+      enemyHpScale: hpScale,
+    };
+    return definition;
+  });
+}
+
+export const towerDefinitions: TowerDefinition[] = createTowerDefinitions();
+export const enemyDefinitions: EnemyDefinition[] = createEnemyDefinitions();
+export const heroDefinitions: HeroDefinition[] = createHeroDefinitions();
+export const skills: SkillDefinition[] = createSkills();
+export const levels: LevelDefinition[] = createLevelDefinitions();
+
+export interface ChapterSummary {
+  id: number;
+  name: string;
+  startLevel: number;
+  endLevel: number;
+  backgroundAsset: string;
+}
+
+export const chapters: ChapterSummary[] = CHAPTER_LAYOUTS.map((layout) => ({
+  id: layout.id,
+  name: layout.name,
+  startLevel: layout.id === 1 ? 1 : layout.id === 2 ? 51 : 126,
+  endLevel: layout.id === 1 ? 50 : layout.id === 2 ? 125 : 225,
+  backgroundAsset: layout.backgroundAsset,
+}));

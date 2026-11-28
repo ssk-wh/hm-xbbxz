@@ -1,3 +1,4 @@
+import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { LevelRecord, PlayerProfile } from './profile';
 
@@ -6,14 +7,14 @@ const STORE_NAME = 'rooster_defense_profile';
 export class ProfileStore {
   private readonly store: preferences.Preferences;
 
-  constructor() {
-    this.store = preferences.getPreferencesSync({ name: STORE_NAME });
+  constructor(context: common.Context) {
+    this.store = preferences.getPreferencesSync(context, { name: STORE_NAME });
   }
 
   load(): PlayerProfile {
     const profile = new PlayerProfile();
     profile.unlockedLevel = this.readNumber('unlockedLevel', 1);
-    profile.selectedHero = this.readString('selectedHero', 'rooster');
+    profile.selectedHero = this.readString('selectedHero', 'hero_1');
     profile.soundEnabled = this.readBoolean('soundEnabled', true);
     profile.musicEnabled = this.readBoolean('musicEnabled', true);
     profile.completedLevels = this.readString('completedLevels', '')

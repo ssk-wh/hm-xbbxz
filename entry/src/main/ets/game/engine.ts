@@ -5,6 +5,8 @@ import {
   DamageType,
   Enemy,
   EnemyDefinition,
+  Hero,
+  HeroDefinition,
   LevelDefinition,
   Point,
   Projectile,
@@ -52,10 +54,16 @@ export class GameEngine {
   projectiles: Projectile[] = [];
   effects: VisualEffect[] = [];
   skillStates: SkillState[] = [];
+  skillEnergy: number = 0;
+  hero: Hero = new Hero();
+  draggingSlotId: string = '';
+  dragX: number = 0;
+  dragY: number = 0;
 
   private readonly segments: PathSegment[] = [];
   private readonly towerMap: Map<string, TowerDefinition> = new Map();
   private readonly enemyMap: Map<string, EnemyDefinition> = new Map();
+  heroDefinition: HeroDefinition | undefined;
   private pendingSpawns: PendingSpawn[] = [];
   private spawnIndex: number = 0;
   private nextEnemyId: number = 1;
@@ -70,6 +78,7 @@ export class GameEngine {
     enemyDefinitions: EnemyDefinition[],
     skills: SkillDefinition[],
     onEvent?: (event: BattleEvent) => void,
+    heroDefinition?: HeroDefinition,
   ) {
     this.level = level;
     this.towerDefinitions = towerDefinitions;
@@ -78,6 +87,10 @@ export class GameEngine {
     this.gold = level.startGold;
     this.lives = level.startLives;
     this.onEvent = onEvent;
+    if (heroDefinition) {
+      this.heroDefinition = heroDefinition;
+      this.hero.definitionId = heroDefinition.id;
+    }
     this.skillStates = skills.map((skill) => ({
       definitionId: skill.id,
       cooldownRemaining: 0,
@@ -132,6 +145,7 @@ export class GameEngine {
       selectedBuildId: this.selectedBuildId,
       speed: this.speed,
       elapsed: this.elapsed,
+      skillEnergy: this.skillEnergy,
     };
   }
 
@@ -155,6 +169,7 @@ export class GameEngine {
   clearSelection(): void {
     this.selectedBuildId = '';
     this.selectedSlotId = '';
+    this.cancelDrag();
   }
 
   tapSlot(slotId: string): boolean {
@@ -165,6 +180,11 @@ export class GameEngine {
 
     const existing = this.getTowerAt(slotId);
     if (existing) {
+      if (this.selectedSlotId.length > 0 && this.selectedSlotId !== slotId && this.selectedTower) {
+        const moved = this.moveOrMerge(this.selectedSlotId, slotId);
+        this.selectedSlotId = moved ? slotId : this.selectedSlotId;
+        return moved;
+      }
       this.selectedSlotId = slotId;
       this.selectedBuildId = '';
       return true;
@@ -186,6 +206,84 @@ export class GameEngine {
     this.addEffect('build', slot.x, slot.y, 46, 0.35);
     this.emit('build', slot.x, slot.y, definition.cost, definition.name);
     return true;
+  }
+
+  canMerge(sourceSlotId: string, targetSlotId: string): boolean {
+    const source = this.getTowerAt(sourceSlotId);
+    const target = this.getTowerAt(targetSlotId);
+    if (!source || !target || source === target || source.definitionId !== target.definitionId) {
+      return false;
+    }
+    const definition = this.towerMap.get(source.definitionId);
+    return !!definition && source.level === target.level && source.level < definition.maxLevel;
+  }
+
+  findMergeTarget(slotId: string): Tower | undefined {
+    return this.towers.find((tower) => this.canMerge(slotId, tower.slotId));
+  }
+
+  moveOrMerge(sourceSlotId: string, targetSlotId: string): boolean {
+    if (sourceSlotId === targetSlotId || this.phase === 'victory' || this.phase === 'defeat') {
+      return false;
+    }
+    const source = this.getTowerAt(sourceSlotId);
+    const target = this.getTowerAt(targetSlotId);
+    const targetSlot = this.getSlot(targetSlotId);
+    if (!source || !targetSlot) {
+      return false;
+    }
+    if (!target) {
+      source.slotId = targetSlotId;
+      this.selectedSlotId = targetSlotId;
+      return true;
+    }
+    if (this.canMerge(sourceSlotId, targetSlotId)) {
+      target.level++;
+      target.investedGold += source.investedGold;
+      target.cooldown = Math.min(target.cooldown, source.cooldown);
+      this.towers = this.towers.filter((item) => item.slotId !== sourceSlotId);
+      this.selectedSlotId = targetSlotId;
+      this.addEffect('merge', targetSlot.x, targetSlot.y, 58, 0.45);
+      this.emit('merge', targetSlot.x, targetSlot.y, target.level, target.definitionId);
+      return true;
+    }
+    source.slotId = target.slotId;
+    target.slotId = sourceSlotId;
+    this.selectedSlotId = sourceSlotId;
+    return true;
+  }
+
+  beginDrag(slotId: string, x: number, y: number): boolean {
+    const tower = this.getTowerAt(slotId);
+    if (!tower || this.phase === 'victory' || this.phase === 'defeat') {
+      return false;
+    }
+    this.draggingSlotId = slotId;
+    this.dragX = x;
+    this.dragY = y;
+    this.selectedSlotId = slotId;
+    this.selectedBuildId = '';
+    return true;
+  }
+
+  updateDrag(x: number, y: number): void {
+    if (this.draggingSlotId.length > 0) {
+      this.dragX = x;
+      this.dragY = y;
+    }
+  }
+
+  endDrag(targetSlotId: string): boolean {
+    const sourceSlotId = this.draggingSlotId;
+    this.draggingSlotId = '';
+    if (sourceSlotId.length === 0) {
+      return false;
+    }
+    return this.moveOrMerge(sourceSlotId, targetSlotId);
+  }
+
+  cancelDrag(): void {
+    this.draggingSlotId = '';
   }
 
   startWave(): boolean {
@@ -272,7 +370,10 @@ export class GameEngine {
     }
     const definition = this.skills.find((skill) => skill.id === skillId);
     const state = this.skillStates.find((skill) => skill.definitionId === skillId);
-    if (!definition || !state || state.cooldownRemaining > 0) {
+    const levelNumber = this.level.originalLevelId ?? 0;
+    if (!definition || !state || state.cooldownRemaining > 0 ||
+      (definition.unlockLevel !== undefined && levelNumber < definition.unlockLevel) ||
+      this.skillEnergy < (definition.energyCost ?? 0)) {
       return false;
     }
 
@@ -285,19 +386,28 @@ export class GameEngine {
       return Math.hypot(enemy.x - targetX, enemy.y - targetY) <= definition.radius;
     });
 
-    if (definition.kind === 'damage') {
-      for (const enemy of affected) {
-        this.damageEnemy(enemy, definition.value, 'true', 1, 0);
+    for (const enemy of affected) {
+      const enemyDefinition = this.enemyMap.get(enemy.definitionId);
+      const isBoss = enemyDefinition?.boss ?? false;
+      let amount = definition.value;
+      if (definition.minionInstantKill && !isBoss) {
+        amount = enemy.hp;
+      } else if ((definition.damageRate ?? 0) > 0) {
+        amount = enemy.maxHp * (definition.damageRate ?? 0) * (isBoss ? definition.bossDamageRate ?? 1 : 1);
       }
-    } else if (definition.kind === 'stun') {
-      for (const enemy of affected) {
+      if (amount > 0) {
+        this.damageEnemy(enemy, amount, 'true', 1, 0);
+      }
+      if (enemy.alive && definition.kind === 'stun') {
         enemy.stunRemaining = Math.max(enemy.stunRemaining, definition.duration);
       }
-    } else {
+    }
+    if (definition.kind === 'haste') {
       this.hasteRemaining = Math.max(this.hasteRemaining, definition.duration);
     }
 
     state.cooldownRemaining = definition.cooldown;
+    this.skillEnergy = Math.max(0, this.skillEnergy - (definition.energyCost ?? 0));
     this.addEffect(
       'skill',
       definition.radius > 0 ? targetX : this.level.width / 2,
@@ -329,6 +439,7 @@ export class GameEngine {
     this.spawnDueEnemies();
     this.updateEnemies(dt);
     this.updateTowers(dt);
+    this.updateHero(dt);
     this.updateProjectiles(dt);
     this.updateEffects(dt);
     this.removeDeadEnemies();
@@ -362,6 +473,9 @@ export class GameEngine {
       const definition = this.enemyMap.get(pending.enemyId);
       if (definition && this.level.path.length > 0) {
         const enemy = new Enemy(this.nextEnemyId++, definition, this.level.path[0]);
+        const hpScale = this.level.enemyHpScale ?? 1;
+        enemy.hp = Math.max(1, Math.round(enemy.hp * hpScale));
+        enemy.maxHp = enemy.hp;
         enemy.angle = this.segments.length > 0
           ? Math.atan2(
             this.segments[0].end.y - this.segments[0].start.y,
@@ -381,6 +495,13 @@ export class GameEngine {
       }
       enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
       enemy.stunRemaining = Math.max(0, enemy.stunRemaining - dt);
+      if (enemy.poisonRemaining > 0) {
+        this.damageEnemy(enemy, enemy.poisonDamage * dt, 'magic', 1, 0);
+        if (!enemy.alive) {
+          continue;
+        }
+        enemy.poisonRemaining = Math.max(0, enemy.poisonRemaining - dt);
+      }
       if (enemy.slowRemaining > 0) {
         enemy.slowRemaining = Math.max(0, enemy.slowRemaining - dt);
         if (enemy.slowRemaining === 0) {
@@ -462,11 +583,55 @@ export class GameEngine {
       projectile.splashRadius = definition.splashRadius;
       projectile.slowRatio = definition.slowRatio;
       projectile.slowDuration = definition.slowDuration;
+      projectile.poisonDamage = definition.poisonDamage ?? 0;
+      projectile.poisonDuration = definition.poisonDuration ?? 0;
+      projectile.stunDuration = definition.stunDuration ?? 0;
       this.projectiles.push(projectile);
       tower.cooldown = definition.attackInterval;
       tower.attackFlash = 0.12;
       this.emit('shoot', slot.x, slot.y, tower.level, definition.id);
     }
+  }
+
+  private updateHero(dt: number): void {
+    const definition = this.heroDefinition;
+    if (!definition || this.level.path.length === 0) {
+      return;
+    }
+    this.hero.cooldown = Math.max(0, this.hero.cooldown - dt);
+    this.hero.attackFlash = Math.max(0, this.hero.attackFlash - dt);
+    const origin = this.level.path[0];
+    let target: Enemy | undefined;
+    for (const enemy of this.enemies) {
+      if (!enemy.alive || Math.hypot(enemy.x - origin.x, enemy.y - origin.y) > definition.range) {
+        continue;
+      }
+      if (!target || enemy.progress > target.progress) {
+        target = enemy;
+      }
+    }
+    if (!target) {
+      return;
+    }
+    this.hero.angle = Math.atan2(target.y - origin.y, target.x - origin.x);
+    if (this.hero.cooldown > 0) {
+      return;
+    }
+    const projectile = new Projectile();
+    projectile.id = this.nextProjectileId++;
+    projectile.towerSlotId = 'hero';
+    projectile.targetId = target.id;
+    projectile.x = origin.x;
+    projectile.y = origin.y;
+    projectile.previousX = origin.x;
+    projectile.previousY = origin.y;
+    projectile.speed = definition.projectileSpeed;
+    projectile.damage = definition.damage;
+    projectile.damageType = definition.damageType;
+    this.projectiles.push(projectile);
+    this.hero.cooldown = definition.attackInterval;
+    this.hero.attackFlash = 0.12;
+    this.emit('shoot', origin.x, origin.y, 1, definition.id);
   }
 
   private findTarget(tower: Tower, definition: TowerDefinition, slot: SlotDefinition): Enemy | undefined {
@@ -580,6 +745,13 @@ export class GameEngine {
         projectile.slowRatio,
         projectile.slowDuration,
       );
+      if (enemy.alive && (projectile.poisonDamage ?? 0) > 0) {
+        enemy.poisonDamage = Math.max(enemy.poisonDamage, projectile.poisonDamage ?? 0);
+        enemy.poisonRemaining = Math.max(enemy.poisonRemaining, projectile.poisonDuration ?? 0);
+      }
+      if (enemy.alive && (projectile.stunDuration ?? 0) > 0) {
+        enemy.stunRemaining = Math.max(enemy.stunRemaining, projectile.stunDuration ?? 0);
+      }
     }
     this.addEffect(
       projectile.splashRadius > 0 ? 'explosion' : 'hit',
@@ -618,6 +790,7 @@ export class GameEngine {
       enemy.alive = false;
       if (definition) {
         this.gold += definition.reward;
+        this.skillEnergy = Math.min(100, this.skillEnergy + (definition.energy ?? definition.reward));
         this.addEffect('gold', enemy.x, enemy.y, 26, 0.55, `+${definition.reward}`);
         this.emit('kill', enemy.x, enemy.y, definition.reward, definition.id);
       }
