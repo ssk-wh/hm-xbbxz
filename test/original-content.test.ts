@@ -33,12 +33,19 @@ test('ships the verified sixteen chapters and original roster', () => {
   assert.equal(levels[1799].chapter, 16);
   assert.equal(towerDefinitions[0].maxLevel, 40);
   assert.equal(towerDefinitions[3].maxLevel, 20);
-  assert.ok(towerDefinitions.every((tower) => tower.cost === 0 && tower.targetsFlying));
+  assert.ok(towerDefinitions.every((tower) => tower.targetsFlying));
   assert.ok(towerDefinitions.every((tower) => existsSync(`entry/src/main/resources/rawfile/${tower.asset}`)));
   assert.equal(new Set(enemyDefinitions.map((enemy) => enemy.asset).filter((asset) => asset.length > 0)).size, 13);
   assert.ok(enemyDefinitions.every((enemy) => enemy.asset.length === 0 ||
     existsSync(`entry/src/main/resources/rawfile/${enemy.asset}`)));
   assert.ok(skills.every((skill) => existsSync(`entry/src/main/resources/rawfile/${skill.asset}`)));
+});
+
+test('uses the recovered starting coins level rewards and full skill energy', () => {
+  assert.equal(levels[0].startingCoins, 25);
+  assert.equal(levels[0].coinGain, 1);
+  assert.equal(levels[0].coinCost, 5);
+  assert.ok(skills.every((skill) => skill.energyCost === 1000));
 });
 
 test('uses recovered attack cadence ranges and hero delays', () => {
@@ -98,12 +105,12 @@ test('merges identical same-level towers without charging gold', () => {
   engine.selectBuild('tower_1');
   assert.equal(engine.tapSlot('a'), true);
   assert.equal(engine.tapSlot('b'), true);
-  assert.equal(engine.gold, 0);
+  assert.equal(engine.gold, 25);
   assert.equal(engine.moveOrMerge('a', 'b'), true);
   assert.equal(engine.towers.length, 1);
   assert.equal(engine.towers[0].slotId, 'b');
   assert.equal(engine.towers[0].level, 2);
-  assert.equal(engine.gold, 0);
+  assert.equal(engine.gold, 25);
 });
 
 test('moves towers to empty slots and swaps different towers', () => {
@@ -122,11 +129,11 @@ test('moves towers to empty slots and swaps different towers', () => {
 
 test('original active skills require level unlocks and collected energy', () => {
   const engine = new GameEngine(levels[0], towerDefinitions, enemyDefinitions, skills);
-  engine.skillEnergy = 100;
+  engine.skillEnergy = 999;
   engine.startWave();
   assert.equal(engine.castSkill('lightning'), false);
   const unlocked = new GameEngine(levels[59], towerDefinitions, enemyDefinitions, skills);
-  unlocked.skillEnergy = 100;
+  unlocked.skillEnergy = 1000;
   unlocked.startWave();
   assert.equal(unlocked.castSkill('lightning'), true);
   assert.equal(unlocked.skillEnergy, 0);

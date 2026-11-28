@@ -8,6 +8,7 @@ import {
   Hero,
   HeroDefinition,
   LevelDefinition,
+  MAX_SKILL_ENERGY,
   Point,
   Projectile,
   SkillDefinition,
@@ -85,12 +86,13 @@ export class GameEngine {
     skills: SkillDefinition[],
     onEvent?: (event: BattleEvent) => void,
     heroDefinition?: HeroDefinition,
+    startingCoins?: number,
   ) {
     this.level = level;
     this.towerDefinitions = towerDefinitions;
     this.enemyDefinitions = enemyDefinitions;
     this.skills = skills;
-    this.gold = level.startGold;
+    this.gold = startingCoins ?? level.startingCoins;
     this.lives = level.startLives;
     this.onEvent = onEvent;
     if (heroDefinition) {
@@ -206,7 +208,7 @@ export class GameEngine {
     }
 
     const definition = this.selectedBuild;
-    if (!definition || this.gold < definition.cost) {
+    if (!definition) {
       this.selectedSlotId = '';
       return false;
     }
@@ -214,12 +216,10 @@ export class GameEngine {
     const tower = new Tower();
     tower.slotId = slotId;
     tower.definitionId = definition.id;
-    tower.investedGold = definition.cost;
     this.towers.push(tower);
-    this.gold -= definition.cost;
     this.selectedSlotId = '';
     this.addEffect('build', slot.x, slot.y, 46, 0.35);
-    this.emit('build', slot.x, slot.y, definition.cost, definition.name);
+    this.emit('build', slot.x, slot.y, 0, definition.name);
     return true;
   }
 
@@ -254,7 +254,6 @@ export class GameEngine {
     }
     if (this.canMerge(sourceSlotId, targetSlotId)) {
       target.level++;
-      target.investedGold += source.investedGold;
       target.cooldown = Math.min(target.cooldown, source.cooldown);
       this.towers = this.towers.filter((item) => item.slotId !== sourceSlotId);
       this.selectedSlotId = targetSlotId;
@@ -330,36 +329,8 @@ export class GameEngine {
     }
   }
 
-  getUpgradeCost(tower: Tower): number {
-    const definition = this.towerMap.get(tower.definitionId);
-    if (!definition || tower.level >= definition.maxLevel) {
-      return -1;
-    }
-    return definition.upgradeCosts[tower.level - 1] ?? -1;
-  }
-
-  upgradeSelected(): boolean {
-    const tower = this.selectedTower;
-    if (!tower) {
-      return false;
-    }
-    const cost = this.getUpgradeCost(tower);
-    if (cost < 0 || this.gold < cost) {
-      return false;
-    }
-    const slot = this.getSlot(tower.slotId);
-    tower.level++;
-    tower.investedGold += cost;
-    this.gold -= cost;
-    if (slot) {
-      this.addEffect('build', slot.x, slot.y, 56, 0.4);
-      this.emit('upgrade', slot.x, slot.y, tower.level, `Lv.${tower.level}`);
-    }
-    return true;
-  }
-
-  getSellValue(tower: Tower): number {
-    return Math.floor(tower.investedGold * 7 / 10);
+  getSellValue(): number {
+    return Math.ceil(this.level.coinCost / 2);
   }
 
   sellSelected(): boolean {
@@ -388,7 +359,7 @@ export class GameEngine {
     const levelNumber = this.level.originalLevelId ?? 0;
     if (!definition || !state || state.cooldownRemaining > 0 ||
       (definition.unlockLevel !== undefined && levelNumber < definition.unlockLevel) ||
-      this.skillEnergy < (definition.energyCost ?? 0)) {
+      this.skillEnergy < definition.energyCost) {
       return false;
     }
 
@@ -433,7 +404,7 @@ export class GameEngine {
     }
 
     state.cooldownRemaining = definition.cooldown;
-    this.skillEnergy = Math.max(0, this.skillEnergy - (definition.energyCost ?? 0));
+    this.skillEnergy = Math.max(0, this.skillEnergy - definition.energyCost);
     this.addEffect(
       'skill',
       definition.radius > 0 ? centerX : this.level.width / 2,
@@ -823,10 +794,10 @@ export class GameEngine {
     if (enemy.hp <= 0) {
       enemy.alive = false;
       if (definition) {
-        this.gold += definition.reward;
-        this.skillEnergy = Math.min(100, this.skillEnergy + (definition.energy ?? definition.reward));
-        this.addEffect('gold', enemy.x, enemy.y, 26, 0.55, `+${definition.reward}`);
-        this.emit('kill', enemy.x, enemy.y, definition.reward, definition.id);
+        this.gold += this.level.coinGain;
+        this.skillEnergy = Math.min(MAX_SKILL_ENERGY, this.skillEnergy + definition.energy);
+        this.addEffect('gold', enemy.x, enemy.y, 26, 0.55, `+${this.level.coinGain}`);
+        this.emit('kill', enemy.x, enemy.y, this.level.coinGain, definition.id);
       }
     }
   }
@@ -846,8 +817,6 @@ export class GameEngine {
     if (this.phase !== 'running' || this.spawnIndex < this.pendingSpawns.length || this.enemies.length > 0) {
       return;
     }
-    const wave = this.level.waves[this.waveIndex];
-    this.gold += wave.clearReward;
     if (this.waveIndex >= this.level.waves.length - 1) {
       this.phase = 'victory';
       this.emit('victory', this.level.width / 2, this.level.height / 2, this.gold, '');

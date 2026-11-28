@@ -16,11 +16,16 @@ test('registers the original loading entrance world map and battle flow', () => 
   assert.match(loading, /replaceUrl\(\{ url: 'pages\/Index' \}\)/);
   const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
   assert.match(entrance, /button_construct[.]png/);
+  assert.match(entrance, /Text\(`\$\{this[.]profile[.]coins\}`\)/);
+  assert.doesNotMatch(entrance, /Text\('25'\)/);
   assert.match(entrance, /url: 'pages\/WorldMap'/);
   assert.match(entrance, /url: 'pages\/Battle'/);
   const map = readFileSync('entry/src/main/ets/pages/WorldMap.ets', 'utf8');
   assert.match(map, /AppStorage[.]set\('worldChapter'/);
   assert.match(map, /router[.]back\(\)/);
+  const storage = readFileSync('entry/src/main/ets/game/storage.ets', 'utf8');
+  assert.match(storage, /readNumber\('coins', profile[.]coins\)/);
+  assert.match(storage, /putSync\('coins', profile[.]coins\)/);
 });
 
 test('uses recovered world map node geometry and chapter artwork', () => {
@@ -95,6 +100,9 @@ test('builds every battle HUD section from recovered artwork', () => {
   assert.match(battle, /engine[.]startWave\(\)/);
   assert.match(battle, /engine[.]castSkill\(skill[.]id\)/);
   assert.match(battle, /engine[.]sellSelected\(\)/);
+  assert.match(battle, /skillEnergy \/ MAX_SKILL_ENERGY/);
+  assert.match(battle, /createEngine\(profile[.]coins\)/);
+  assert.match(battle, /saveCoins\(this[.]engine[.]gold\)/);
   assert.match(battle, /resultStars/);
   assert.match(battle, /HitTestMode[.]Transparent/);
   assert.doesNotMatch(battle, /Button\('开始战斗'\)/);

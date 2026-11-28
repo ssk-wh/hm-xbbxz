@@ -4,6 +4,7 @@ import { PlayerProfile } from '../entry/src/main/ets/game/profile';
 
 test('records victory progress and preserves best results', () => {
   const profile = new PlayerProfile();
+  assert.equal(profile.coins, 25);
   profile.recordVictory('level_1', 2, 8, 120);
   profile.recordVictory('level_1', 3, 6, 150);
   profile.recordVictory('level_2', 1, 10, 80);

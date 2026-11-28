@@ -6,6 +6,7 @@ export interface LevelRecord {
 }
 
 export class PlayerProfile {
+  coins: number = 25;
   unlockedLevel: number = 1;
   selectedHero: string = 'hero_1';
   soundEnabled: boolean = true;

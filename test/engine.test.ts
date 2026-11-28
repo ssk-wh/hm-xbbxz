@@ -19,25 +19,43 @@ test('builds, attacks, rewards and completes a wave', () => {
   const engine = createEngine();
   engine.selectBuild('archer');
   assert.equal(engine.tapSlot('a'), true);
-  assert.equal(engine.gold, 50);
+  assert.equal(engine.gold, 25);
   assert.equal(engine.startWave(), true);
   advance(engine, 12);
   assert.equal(engine.phase, 'victory');
   assert.equal(engine.lives, 10);
-  assert.equal(engine.gold, 90);
+  assert.equal(engine.gold, 39);
+  assert.equal(engine.skillEnergy, 100);
 });
 
-test('upgrades and sells a tower with the expected economy', () => {
+test('merges and sells a tower with the original fixed refund', () => {
   const engine = createEngine();
   engine.selectBuild('archer');
   engine.tapSlot('a');
-  engine.tapSlot('a');
-  assert.equal(engine.upgradeSelected(), true);
-  assert.equal(engine.gold, 10);
+  engine.tapSlot('b');
+  assert.equal(engine.moveOrMerge('a', 'b'), true);
+  assert.equal(engine.gold, 25);
   assert.equal(engine.selectedTower?.level, 2);
   assert.equal(engine.sellSelected(), true);
-  assert.equal(engine.gold, 73);
+  assert.equal(engine.gold, 28);
   assert.equal(engine.towers.length, 0);
+});
+
+test('caps collected skill energy without adding it to coins', () => {
+  const energized: EnemyDefinition = { ...enemy, energy: 900 };
+  const engine = new GameEngine(level, [tower], [energized], []);
+  engine.selectBuild('archer');
+  engine.tapSlot('a');
+  engine.startWave();
+  advance(engine, 12);
+  assert.equal(engine.phase, 'victory');
+  assert.equal(engine.gold, 39);
+  assert.equal(engine.skillEnergy, 1000);
+});
+
+test('uses the persisted coin balance when starting a battle', () => {
+  const engine = new GameEngine(level, [tower], [enemy], [], undefined, undefined, 72);
+  assert.equal(engine.gold, 72);
 });
 
 test('pauses simulation and supports double speed', () => {
@@ -74,8 +92,10 @@ test('active skill damages all enemies and starts cooldown', () => {
   engine.startWave();
   advance(engine, 0.6);
   assert.equal(engine.enemies.length, 2);
+  engine.skillEnergy = 1000;
   assert.equal(engine.castSkill('strike'), true);
   assert.equal(engine.enemies.length, 0);
+  assert.equal(engine.skillEnergy, 0);
   assert.equal(engine.castSkill('strike'), false);
   assert.equal(engine.phase, 'victory');
 });
@@ -115,7 +135,7 @@ test('ground towers cannot target flying enemies', () => {
   engine.startWave();
   advance(engine, 12);
   assert.equal(engine.phase, 'defeat');
-  assert.equal(engine.gold, 50);
+  assert.equal(engine.gold, 25);
 });
 
 test('splash damage can defeat a clustered group with one impact', () => {
@@ -186,6 +206,7 @@ test('area skills center on the first enemy and use maximum health ratios', () =
   const areaEngine = new GameEngine(areaLevel, [], [enemy], [areaSkill]);
   areaEngine.startWave();
   advance(areaEngine, 1.1);
+  areaEngine.skillEnergy = 1000;
   assert.equal(areaEngine.castSkill('strike'), true);
   assert.equal(areaEngine.enemies[0].hp, 40);
   assert.equal(areaEngine.enemies[1].hp, 50);
@@ -201,6 +222,7 @@ test('area skills center on the first enemy and use maximum health ratios', () =
   const bossEngine = new GameEngine(bossLevel, [], [boss], [bossSkill]);
   bossEngine.startWave();
   bossEngine.update(0.05);
+  bossEngine.skillEnergy = 1000;
   assert.equal(bossEngine.castSkill('strike'), true);
   assert.equal(bossEngine.enemies[0].hp, 90);
 });
@@ -220,9 +242,9 @@ test('multiple waves return to preparation before the final victory', () => {
   advance(engine, 12);
   assert.equal(engine.phase, 'preparation');
   assert.equal(engine.currentWaveNumber, 2);
-  assert.equal(engine.gold, 90);
+  assert.equal(engine.gold, 39);
   assert.equal(engine.startWave(), true);
   advance(engine, 12);
   assert.equal(engine.phase, 'victory');
-  assert.equal(engine.gold, 130);
+  assert.equal(engine.gold, 53);
 });

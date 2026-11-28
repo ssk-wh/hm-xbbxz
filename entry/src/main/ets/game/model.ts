@@ -1,3 +1,5 @@
+export const MAX_SKILL_ENERGY = 1000;
+
 export interface Point {
   x: number;
   y: number;
@@ -16,7 +18,6 @@ export interface TowerDefinition {
   id: string;
   name: string;
   description: string;
-  cost: number;
   damage: number;
   damageType: DamageType;
   range: number;
@@ -31,7 +32,6 @@ export interface TowerDefinition {
   poisonDuration?: number;
   stunDuration?: number;
   maxLevel: number;
-  upgradeCosts: number[];
   damageGrowth: number[];
   rangeGrowth: number[];
   asset: string;
@@ -45,7 +45,6 @@ export interface EnemyDefinition {
   name: string;
   hp: number;
   speed: number;
-  reward: number;
   armor: number;
   magicResist: number;
   flying: boolean;
@@ -53,7 +52,7 @@ export interface EnemyDefinition {
   leakDamage: number;
   asset: string;
   scale: number;
-  energy?: number;
+  energy: number;
   boss?: boolean;
 }
 
@@ -80,7 +79,6 @@ export interface WaveDefinition {
   id: string;
   name: string;
   groups: SpawnGroup[];
-  clearReward: number;
 }
 
 export interface LevelDefinition {
@@ -95,7 +93,9 @@ export interface LevelDefinition {
   branchPath?: Point[];
   pathWidth: number;
   slots: SlotDefinition[];
-  startGold: number;
+  startingCoins: number;
+  coinGain: number;
+  coinCost: number;
   startLives: number;
   waves: WaveDefinition[];
   recommendedPower: number;
@@ -117,7 +117,7 @@ export interface SkillDefinition {
   radius: number;
   duration: number;
   asset: string;
-  energyCost?: number;
+  energyCost: number;
   unlockLevel?: number;
   damageRate?: number;
   bossDamageRate?: number;
@@ -160,7 +160,6 @@ export class Tower {
   targetId: number = -1;
   angle: number = 0;
   attackFlash: number = 0;
-  investedGold: number = 0;
 
   get upgradeLevel(): number {
     return this.level + 1;
@@ -229,7 +228,6 @@ export interface BattleSnapshot {
 export type BattleEventKind =
   | 'build'
   | 'merge'
-  | 'upgrade'
   | 'sell'
   | 'shoot'
   | 'hit'

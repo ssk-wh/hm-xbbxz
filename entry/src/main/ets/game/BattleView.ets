@@ -10,6 +10,7 @@ import {
   EnemyDefinition,
   HeroDefinition,
   LevelDefinition,
+  MAX_SKILL_ENERGY,
   Point,
   SkillDefinition,
   TowerDefinition,
@@ -21,7 +22,6 @@ import { UI_HEIGHT, UI_ROOT, UI_WIDTH, uiScale } from '../ui/uiLayout';
 const SOUND_FILES: Map<string, string> = new Map([
   ['build', 'game_assets/audio/ui/tower_buy.wav'],
   ['merge', 'game_assets/audio/ui/tower_upgrade.wav'],
-  ['upgrade', 'game_assets/audio/ui/tower_upgrade.wav'],
   ['sell', 'game_assets/audio/ui/tech_unload.wav'],
   ['shoot', 'game_assets/audio/ui/map_airplane.wav'],
   ['hit', 'game_assets/audio/ui/tower_drag.wav'],
@@ -75,6 +75,8 @@ export struct BattleView {
   aboutToAppear(): void {
     const context = getContext(this) as common.Context;
     this.store = new ProfileStore(context);
+    const profile = this.store.load();
+    this.engine = this.createEngine(profile.coins);
     this.assets = new GameAssets(context);
     this.renderer = new BattleRenderer(this.canvasContext, this.assets);
     this.audio.setEnabled(this.soundEnabled);
@@ -85,6 +87,7 @@ export struct BattleView {
 
   aboutToDisappear(): void {
     this.disposed = true;
+    this.persistCoins();
     this.loopRunning = false;
     if (this.loopId !== 0) {
       clearInterval(this.loopId);
@@ -648,14 +651,14 @@ export struct BattleView {
 
   private selectedSellValue(): number {
     const selected = this.engine.selectedTower;
-    return selected ? this.engine.getSellValue(selected) : 0;
+    return selected ? this.engine.getSellValue() : 0;
   }
 
   private getSkillProgress(skill: SkillDefinition): number {
     if (!this.isSkillUnlocked(skill)) {
       return 0;
     }
-    return Math.max(0, Math.min(1, this.skillEnergy / 100));
+    return Math.max(0, Math.min(1, this.skillEnergy / MAX_SKILL_ENERGY));
   }
 
   private resultArt(name: string): string {
@@ -759,7 +762,7 @@ export struct BattleView {
     if (cooldown > 0) {
       return `${Math.ceil(cooldown)}s`;
     }
-    return `能量 ${Math.floor(this.skillEnergy)}%`;
+    return `能量 ${Math.floor(this.skillEnergy / (MAX_SKILL_ENERGY / 100))}%`;
   }
 
   private getSkillCooldown(skillId: string): number {
@@ -790,7 +793,7 @@ export struct BattleView {
     this.handleResult();
   }
 
-  private createEngine(): GameEngine {
+  private createEngine(startingCoins?: number): GameEngine {
     return new GameEngine(
       this.level,
       this.towerDefinitions,
@@ -798,11 +801,12 @@ export struct BattleView {
       this.skills,
       (event: BattleEvent) => this.handleBattleEvent(event),
       this.hero,
+      startingCoins,
     );
   }
 
   private restartBattle(): void {
-    this.engine = this.createEngine();
+    this.engine = this.createEngine(this.gold);
     this.resultHandled = false;
     this.resultStars = 0;
     this.dragging = false;
@@ -813,6 +817,19 @@ export struct BattleView {
 
   private handleBattleEvent(event: BattleEvent): void {
     this.audio.play(event.kind);
+    if (event.kind === 'kill' || event.kind === 'sell') {
+      this.persistCoins();
+    }
+  }
+
+  private persistCoins(): void {
+    const store = this.store;
+    if (!store) {
+      return;
+    }
+    store.saveCoins(this.engine.gold).catch((error: BusinessError) => {
+      console.warn(`Unable to save coins: ${error.code}`);
+    });
   }
 
   private handleResult(): void {
@@ -820,18 +837,20 @@ export struct BattleView {
       return;
     }
     this.resultHandled = true;
-    if (this.phase !== 'victory') {
+    const store = this.store;
+    if (!store) {
       this.resultStars = 0;
       return;
     }
-    const stars = this.lives >= this.level.startLives ? 3 : this.lives > 0 ? 2 : 1;
-    this.resultStars = stars;
-    const store = this.store;
-    if (!store) {
-      return;
-    }
     const profile = store.load();
-    profile.recordVictory(this.level.id, stars, this.lives, this.gold);
+    profile.coins = this.gold;
+    if (this.phase === 'victory') {
+      const stars = this.lives >= this.level.startLives ? 3 : this.lives > 0 ? 2 : 1;
+      this.resultStars = stars;
+      profile.recordVictory(this.level.id, stars, this.lives, this.gold);
+    } else {
+      this.resultStars = 0;
+    }
     store.save(profile).catch((error: BusinessError) => {
       console.warn(`Unable to save battle result: ${error.code}`);
     });

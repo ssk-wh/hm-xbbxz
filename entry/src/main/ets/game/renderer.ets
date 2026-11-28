@@ -126,7 +126,7 @@ export class BattleRenderer {
       this.context.fillStyle = 'rgba(8,20,18,0.55)';
       this.context.fill();
       this.context.lineWidth = 3;
-      this.context.strokeStyle = selectedBuild && engine.gold >= selectedBuild.cost
+      this.context.strokeStyle = selectedBuild
         ? '#ffd36a'
         : 'rgba(255,255,255,0.35)';
       this.context.stroke();

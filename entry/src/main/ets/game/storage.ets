@@ -13,6 +13,7 @@ export class ProfileStore {
 
   load(): PlayerProfile {
     const profile = new PlayerProfile();
+    profile.coins = this.readNumber('coins', profile.coins);
     profile.unlockedLevel = this.readNumber('unlockedLevel', 1);
     profile.selectedHero = this.readString('selectedHero', 'hero_1');
     profile.soundEnabled = this.readBoolean('soundEnabled', true);
@@ -25,12 +26,18 @@ export class ProfileStore {
   }
 
   async save(profile: PlayerProfile): Promise<void> {
+    this.store.putSync('coins', profile.coins);
     this.store.putSync('unlockedLevel', profile.unlockedLevel);
     this.store.putSync('selectedHero', profile.selectedHero);
     this.store.putSync('soundEnabled', profile.soundEnabled);
     this.store.putSync('musicEnabled', profile.musicEnabled);
     this.store.putSync('completedLevels', profile.completedLevels.join(','));
     this.store.putSync('records', profile.records.map((record) => this.encodeRecord(record)).join(';'));
+    await this.store.flush();
+  }
+
+  async saveCoins(coins: number): Promise<void> {
+    this.store.putSync('coins', coins);
     await this.store.flush();
   }
 

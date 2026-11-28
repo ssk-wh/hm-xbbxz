@@ -4,7 +4,6 @@ export const tower: TowerDefinition = {
   id: 'archer',
   name: '弓箭手',
   description: '',
-  cost: 50,
   damage: 20,
   damageType: 'physical',
   range: 160,
@@ -16,7 +15,6 @@ export const tower: TowerDefinition = {
   slowRatio: 1,
   slowDuration: 0,
   maxLevel: 3,
-  upgradeCosts: [40, 70],
   damageGrowth: [15, 25],
   rangeGrowth: [10, 15],
   asset: '',
@@ -28,13 +26,13 @@ export const enemy: EnemyDefinition = {
   name: '小兵',
   hp: 50,
   speed: 100,
-  reward: 10,
   armor: 0,
   magicResist: 0,
   flying: false,
   leakDamage: 1,
   asset: '',
   scale: 1,
+  energy: 50,
 };
 
 export const level: LevelDefinition = {
@@ -53,13 +51,14 @@ export const level: LevelDefinition = {
     { id: 'a', x: 300, y: 220 },
     { id: 'b', x: 700, y: 380 },
   ],
-  startGold: 100,
+  startingCoins: 25,
+  coinGain: 7,
+  coinCost: 5,
   startLives: 10,
   waves: [
     {
       id: '1',
       name: '第一波',
-      clearReward: 20,
       groups: [{ enemyId: 'grunt', count: 2, startTime: 0, interval: 0.5 }],
     },
   ],
@@ -76,4 +75,5 @@ export const strike: SkillDefinition = {
   radius: 0,
   duration: 0,
   asset: '',
+  energyCost: 1000,
 };
