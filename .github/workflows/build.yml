@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: harmonyos-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   CLI_VERSION: 5.1.0.840
@@ -67,8 +67,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p build-logs
+          {
+            printf 'node=%s\n' "$(node --version)"
+            printf 'hvigorw=%s\n' "$(command -v hvigorw)"
+            printf 'ohpm=%s\n' "$(command -v ohpm)"
+            printf 'DEVECO_SDK_HOME=%s\n' "$DEVECO_SDK_HOME"
+            find "$DEVECO_SDK_HOME" -maxdepth 3 -type d -print
+          } > build-logs/toolchain.txt
           hvigorw -v
           ohpm -v
+          hvigorw --help > build-logs/hvigor-help.txt
           test -d "$DEVECO_SDK_HOME/default/openharmony"
 
       - name: Install project dependencies
@@ -92,15 +101,46 @@ jobs:
           run_build() {
             local name="$1"
             shift
-            if "$@" 2>&1 | tee "build-logs/${name}.log"; then
+            local log="build-logs/${name}.log"
+            local status=0
+            if "$@" 2>&1 | tee "$log"; then
               return 0
+            else
+              status=${PIPESTATUS[0]}
             fi
+
+            {
+              printf '### %s\n\n' "$name"
+              printf 'Command: '
+              printf '%q ' "$@"
+              printf '\nExit code: %s\n\n```text\n' "$status"
+              while IFS= read -r line || [[ -n "$line" ]]; do
+                printf '%s\n' "$line"
+              done < "$log"
+              printf '```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+
+            local -a errors=()
+            local -a context=()
             while IFS= read -r line || [[ -n "$line" ]]; do
+              if [[ ${#context[@]} -lt 8 && -n "$line" ]]; then
+                context+=("$line")
+              fi
+              if [[ ${#errors[@]} -lt 8 && "$line" =~ (ERROR|Error|error|FAILED|Failed|failed|Exception|exception|ArkTS|arkts|not found|Cannot|cannot|错误|失败) ]]; then
+                errors+=("$line")
+              fi
+            done < "$log"
+            if (( ${#errors[@]} == 0 )); then
+              errors=("${context[@]}")
+            fi
+            for line in "${errors[@]}"; do
               line="${line//'%'/'%25'}"
               line="${line//$'\r'/'%0D'}"
-              printf '::error::%s\n' "$line"
-            done < "build-logs/${name}.log"
-            return 1
+              printf '::error title=%s::%s\n' "$name" "$line"
+            done
+            printf '::error title=%s::Hvigor exited with code %s. Full output is in the %s build log and job summary.\n' \
+              "$name" "$status" "$name"
+            return "$status"
           }
           run_build clean hvigorw clean --no-daemon
           run_build hap hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
