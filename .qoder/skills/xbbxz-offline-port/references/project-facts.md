@@ -85,7 +85,7 @@
 
 ## CI
 
-- Workflow：`.github/workflows/build.yml`，Ubuntu 24.04、JDK 17、CLI 5.1.0.840。
+- Workflow：`.github/workflows/build.yml`，Ubuntu 24.04、Node.js 22、JDK 17、CLI 5.1.0.840；打包前运行本地回归测试，打包后检查 HAP 引导资源、40 套炮塔清单和无 INTERNET 权限。
 - 产物：`harmonyos-build-logs`、`harmonyos-hap-debug`、`harmonyos-app-debug`。
 - 用完整 SHA 查询公开 run；artifact 下载要求登录时不绕过认证。
 - 提交 `571086d0e7119a05c8e68f1a04cb217fc2c32b01` 的 run `46180573722` 已成功生成 HAP/APP；Windows CLI `5.1.0.849` 本地 HAP 构建同样通过。编译通过不代表鸿蒙实机视觉一致。

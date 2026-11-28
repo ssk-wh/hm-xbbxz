@@ -36,7 +36,7 @@ git diff --check
 - `npm run verify:device` 在离线验证基础上通过 USB `hdc` 安装并启动 HAP，自动点击引导/出战/开始战斗，抓取布局与截图，并验证重启后引导不重复。手机不需要联网，但必须开启 USB 调试；多设备时追加 `--target=<connect-key>`，自定义 HAP 或 hdc 路径使用 `--hap=<path>`、`--device=<hdc路径>`。
 - 无设备时 `verify:offline` 只能证明测试、构建和包结构通过，不能表述为运行时或视觉等价；实机/模拟器视觉验证仍须单独完成。
 - 推送到 `main` 触发 `.github/workflows/build.yml`。使用提交的完整 SHA 查询 run，不猜短 SHA。
-- CI 固定 HarmonyOS CLI `5.1.0.840`、JDK 17，生成未签名 HAP/APP 和构建日志。
+- CI 固定 HarmonyOS CLI `5.1.0.840`、JDK 17，使用 Node.js 22 执行 `npm ci`、全部回归测试和 HAP 结构校验，再生成未签名 HAP/APP 与构建日志。
 - Windows 本地工具放在仓库外 `..\tools`：JDK 17、HarmonyOS CLI `5.1.0.849` Windows；CI 仍用 Linux `5.1.0.840`。840 的 Windows 官方直链返回 404，849 使用镜像包并通过 SHA256 校验。
 - `build-local.ps1` 将 CLI 自带 `tool\node` 放到 `PATH` 首位并设置 `DEVECO_NODE_HOME`，避免 Hvigor 调用含空格的系统 `npm.cmd`。
 - 在仓库根目录运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\build-local.ps1`，脚本安装根模块与 `entry` 依赖后执行与 CI 相同的 `clean`、`assembleHap`、`assembleApp` debug 命令；日志写入 `..\preview\local-build\logs`。可用 `-Task clean|hap|app` 只执行指定构建步骤。
