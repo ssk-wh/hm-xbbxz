@@ -62,7 +62,6 @@ export struct BattleView {
   private renderer?: BattleRenderer;
   private store: ProfileStore | undefined;
   private readonly audio: GameAudio = new GameAudio();
-  private frameId: number = 0;
   private lastTimestamp: number = 0;
   private loopRunning: boolean = false;
   private disposed: boolean = false;
@@ -80,9 +79,6 @@ export struct BattleView {
   aboutToDisappear(): void {
     this.disposed = true;
     this.loopRunning = false;
-    if (this.frameId !== 0) {
-      cancelAnimationFrame(this.frameId);
-    }
     this.assets?.release();
     this.audio.release().catch((error: BusinessError) => {
       console.warn(`Unable to release audio: ${error.code}`);
@@ -450,7 +446,7 @@ export struct BattleView {
     }
     this.loopRunning = true;
     this.lastTimestamp = 0;
-    this.frameId = requestAnimationFrame((timestamp: number) => this.onFrame(timestamp));
+    requestAnimationFrame((timestamp: number) => this.onFrame(timestamp));
   }
 
   private onFrame(timestamp: number): void {
@@ -463,7 +459,7 @@ export struct BattleView {
     this.lastTimestamp = timestamp;
     this.renderer?.draw(this.engine);
     this.syncUi();
-    this.frameId = requestAnimationFrame((nextTimestamp: number) => this.onFrame(nextTimestamp));
+    requestAnimationFrame((nextTimestamp: number) => this.onFrame(nextTimestamp));
   }
 
   private isSkillUnlocked(skill: SkillDefinition): boolean {
