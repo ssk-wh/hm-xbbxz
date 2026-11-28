@@ -64,6 +64,14 @@ interface ManifestRecord {
   anchor: { x: number; y: number };
   drawScale: { x: number; y: number };
   directions: { angle: number; worldAngle: number; clips: Record<string, ClipRecord> }[];
+  particles?: {
+    affectedFrames: number;
+    particleDraws: number;
+    emitterCount: number;
+    droppedParticles: number;
+    warnings: string[];
+    byState: Record<string, { affectedFrames: number; totalFrames: number; particleDraws: number }>;
+  };
   source: {
     bundle: string;
     tower: string;
@@ -84,6 +92,35 @@ test('ships only the 24 configured original tower animation directories', () => 
   assert.ok(entries.every((entry) => entry.isDirectory()));
   assert.deepEqual(entries.map((entry) => entry.name).sort(),
     TOWER_IDS.map((id) => `tower_${id}`).sort());
+});
+
+test('bakes original particles into the five default towers that own particle systems', () => {
+  const emitterCounts: Record<number, number> = { 3: 10, 23: 5, 24: 7, 32: 2, 34: 10 };
+  for (const [towerId, emitterCount] of Object.entries(emitterCounts)) {
+    const tower = `tower_${towerId}`;
+    const manifestPath = path.join(ANIMATION_ROOT, tower, `${tower}.json`);
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ManifestRecord;
+    assert.ok(manifest.particles, `${tower} particle metadata is missing`);
+    assert.equal(manifest.particles!.emitterCount, emitterCount);
+    assert.ok(manifest.particles!.affectedFrames > 0, `${tower} has no visible particle frames`);
+    assert.ok(manifest.particles!.particleDraws >= manifest.particles!.affectedFrames);
+    assert.equal(manifest.particles!.warnings.some((warning) => warning.includes('falls back to billboard quad')), false,
+      `${tower} still has an unresolved particle mesh`);
+    for (const direction of manifest.directions) {
+      for (const state of Object.keys(direction.clips)) {
+        const report = manifest.particles!.byState[state];
+        assert.ok(report, `${tower} ${state} particle report is missing`);
+        assert.ok(report.totalFrames > 0);
+        if (tower === 'tower_23' && state === 'attack') {
+          assert.equal(report.affectedFrames, 0, `${tower} attack aura should remain depth-occluded`);
+          assert.equal(report.particleDraws, 0);
+        } else {
+          assert.ok(report.affectedFrames > 0, `${tower} ${state} has no visible particle frames`);
+        }
+        assert.ok(report.affectedFrames <= report.totalFrames);
+      }
+    }
+  }
 });
 
 test('ships bounded directional battle atlases for all 24 original towers', () => {
