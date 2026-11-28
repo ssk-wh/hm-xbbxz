@@ -392,23 +392,34 @@ export class GameEngine {
       return false;
     }
 
-    const targetX = x ?? this.level.width / 2;
-    const targetY = y ?? this.level.height / 2;
+    let targetX = x;
+    let targetY = y;
+    if (definition.radius > 0 && (targetX === undefined || targetY === undefined)) {
+      let firstEnemy: Enemy | undefined;
+      for (const enemy of this.enemies) {
+        if (enemy.alive && (!firstEnemy || enemy.progress > firstEnemy.progress)) {
+          firstEnemy = enemy;
+        }
+      }
+      targetX = firstEnemy?.x ?? this.level.width / 2;
+      targetY = firstEnemy?.y ?? this.level.height / 2;
+    }
+    const centerX = targetX ?? this.level.width / 2;
+    const centerY = targetY ?? this.level.height / 2;
     const affected = this.enemies.filter((enemy) => {
       if (definition.radius <= 0) {
         return true;
       }
-      return Math.hypot(enemy.x - targetX, enemy.y - targetY) <= definition.radius;
+      return Math.hypot(enemy.x - centerX, enemy.y - centerY) <= definition.radius;
     });
 
     for (const enemy of affected) {
       const enemyDefinition = this.enemyMap.get(enemy.definitionId);
       const isBoss = enemyDefinition?.boss ?? false;
       let amount = definition.value;
-      if (definition.minionInstantKill && !isBoss) {
-        amount = enemy.hp;
-      } else if ((definition.damageRate ?? 0) > 0) {
-        amount = enemy.maxHp * (definition.damageRate ?? 0) * (isBoss ? definition.bossDamageRate ?? 1 : 1);
+      if ((definition.damageRate ?? 0) > 0) {
+        const rate = isBoss ? definition.bossDamageRate ?? 1 : definition.damageRate ?? 1;
+        amount = Math.floor(enemy.maxHp * rate);
       }
       if (amount > 0) {
         this.damageEnemy(enemy, amount, 'true', 1, 0);
@@ -425,12 +436,12 @@ export class GameEngine {
     this.skillEnergy = Math.max(0, this.skillEnergy - (definition.energyCost ?? 0));
     this.addEffect(
       'skill',
-      definition.radius > 0 ? targetX : this.level.width / 2,
-      definition.radius > 0 ? targetY : this.level.height / 2,
+      definition.radius > 0 ? centerX : this.level.width / 2,
+      definition.radius > 0 ? centerY : this.level.height / 2,
       definition.radius > 0 ? definition.radius : Math.max(this.level.width, this.level.height),
       Math.max(0.35, definition.duration),
     );
-    this.emit('skill', targetX, targetY, affected.length, definition.name);
+    this.emit('skill', centerX, centerY, affected.length, definition.name);
     this.removeDeadEnemies();
     this.checkWaveComplete();
     return true;

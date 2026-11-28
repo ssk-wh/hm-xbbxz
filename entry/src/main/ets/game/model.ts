@@ -121,7 +121,6 @@ export interface SkillDefinition {
   unlockLevel?: number;
   damageRate?: number;
   bossDamageRate?: number;
-  minionInstantKill?: boolean;
 }
 
 export class Enemy {

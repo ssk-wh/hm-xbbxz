@@ -19,8 +19,10 @@ import {
   originalTowerCards,
 } from './originalData';
 
-// The original AF unit is not recovered; ten seconds preserves its relative cadence.
-const ATTACK_FREQUENCY_WINDOW = 10;
+// The original tower loop gates firing at AF * 0.05s.
+const TOWER_ATTACK_INTERVAL_SCALE = 0.05;
+const MAP_PROJECTION_SCALE = 225 / 56;
+const ATTACK_RANGE_SCALE = MAP_PROJECTION_SCALE * 0.1;
 const ENEMY_SPEED_SCALE = 6;
 const SPAWN_INTERVAL = 0.65;
 const TOWER_ASSET_ROOT = 'game_assets/towers';
@@ -71,7 +73,7 @@ function createTowerDefinitions(): TowerDefinition[] {
     const rangeGrowth: number[] = [];
     for (let level = 1; level < rows.length; level++) {
       damageGrowth.push(rows[level][0] - rows[level - 1][0]);
-      rangeGrowth.push(rows[level][2] - rows[level - 1][2]);
+      rangeGrowth.push((rows[level][2] - rows[level - 1][2]) * ATTACK_RANGE_SCALE);
     }
     const effectId = first[4];
     const effectValue = first[5];
@@ -87,8 +89,8 @@ function createTowerDefinitions(): TowerDefinition[] {
       cost: 0,
       damage: first[0],
       damageType: card.type === 3 || card.type === 4 ? 'magic' : 'physical',
-      range: first[2],
-      attackInterval: ATTACK_FREQUENCY_WINDOW / Math.max(1, first[1]),
+      range: first[2] * ATTACK_RANGE_SCALE,
+      attackInterval: first[1] * TOWER_ATTACK_INTERVAL_SCALE,
       projectileSpeed: card.type === 2 ? 360 : 560,
       targetMode: card.type === 2 ? 'strong' : 'first',
       targetsFlying: true,
@@ -112,16 +114,15 @@ function createTowerDefinitions(): TowerDefinition[] {
 
 function createEnemyDefinitions(): EnemyDefinition[] {
   return originalEnemies.map((enemy) => {
-    const boss = enemy.type === 1 || enemy.id === 7 || enemy.id === 8 || enemy.id === 11 ||
-      enemy.id === 13 || enemy.id === 14;
+    const boss = enemy.type === 1;
     return {
       id: `enemy_${enemy.id}`,
       name: enemy.name,
       hp: Math.round((BASE_ENEMY_HP[enemy.id] ?? 100) * enemy.hpAdjust / 100),
       speed: enemy.speed * ENEMY_SPEED_SCALE,
       reward: enemy.energy,
-      armor: enemy.type === 1 ? 35 : enemy.id === 4 || enemy.id === 12 ? 25 : 5,
-      magicResist: enemy.type === 1 ? 25 : 0,
+      armor: 0,
+      magicResist: 0,
       flying: enemy.flying,
       lineType: enemy.lineType,
       leakDamage: enemy.id === 14 ? 5 : boss ? 2 : 1,
@@ -141,8 +142,8 @@ function createHeroDefinitions(): HeroDefinition[] {
     name: hero.name,
     damage: hero.attack,
     damageType: hero.id >= 7000 ? 'magic' : 'physical',
-    range: hero.range,
-    attackInterval: ATTACK_FREQUENCY_WINDOW / Math.max(1, hero.attackFrequency),
+    range: hero.range * ATTACK_RANGE_SCALE,
+    attackInterval: hero.attackDelay > 0 ? hero.attackDelay : hero.attackFrequency * 0.1,
     projectileSpeed: 620,
     asset: '',
     sourceId: hero.id,
@@ -163,14 +164,13 @@ function createSkills(): SkillDefinition[] {
     kind: skill.sourceId === 300 ? 'stun' : 'damage',
     cooldown: 0,
     value: 0,
-    radius: skill.sourceId === 200 ? 220 : 0,
+    radius: skill.sourceId === 200 ? 20 * MAP_PROJECTION_SCALE : 0,
     duration: skill.sourceId === 300 ? 2 : 0,
     asset: SKILL_ASSETS[skill.sourceId] ?? '',
     energyCost: 100,
     unlockLevel: skill.unlockLevel,
     damageRate: skill.damageRate / 10000,
     bossDamageRate: skill.bossDamageRate / 10000,
-    minionInstantKill: true,
   }));
 }
 

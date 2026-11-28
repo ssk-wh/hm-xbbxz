@@ -78,6 +78,8 @@ export interface OriginalHero {
   icon: string;
   attack: number;
   attackFrequency: number;
+  attackDelay: number;
+  damageDelay: number;
   range: number;
   damageOverTime: number;
   skillId: number;
@@ -2072,30 +2074,30 @@ export const originalMaps: OriginalMap[] = [
 ];
 
 export const originalHeroes: OriginalHero[] = [
-  {"id":1,"name":"喷气式K-8","model":"hero/hero_cat","icon":"hero/hero_avatar_1","attack":245,"attackFrequency":20,"range":200,"damageOverTime":0,"skillId":611},
-  {"id":2,"name":"突袭者","model":"hero/hero_cat02","icon":"hero/hero_avatar_2","attack":509,"attackFrequency":20,"range":400,"damageOverTime":0,"skillId":612},
-  {"id":3,"name":"飞天摇滚","model":"hero/hero_cat03","icon":"hero/hero_avatar_3","attack":773,"attackFrequency":20,"range":250,"damageOverTime":0,"skillId":613},
-  {"id":4,"name":"钢铁猫侠","model":"hero/hero_cat04","icon":"hero/hero_avatar_4","attack":1274,"attackFrequency":20,"range":300,"damageOverTime":0,"skillId":614},
-  {"id":5,"name":"猫女王","model":"hero/hero_cat05","icon":"hero/hero_avatar_5","attack":4407,"attackFrequency":20,"range":400,"damageOverTime":0,"skillId":615},
-  {"id":6,"name":"猫仙博士","model":"hero/hero_cat06","icon":"hero/hero_avatar_6","attack":6610,"attackFrequency":20,"range":300,"damageOverTime":0,"skillId":616},
-  {"id":7,"name":"小狗警卫","model":"hero/hero_dog01","icon":"hero/hero_avatar_7","attack":72,"attackFrequency":15,"range":200,"damageOverTime":250,"skillId":621},
-  {"id":8,"name":"火炮狼","model":"hero/hero_dog02","icon":"hero/hero_avatar_8","attack":1498,"attackFrequency":15,"range":200,"damageOverTime":1343,"skillId":622},
-  {"id":9,"name":"导弹狗","model":"hero/hero_dog03","icon":"hero/hero_avatar_9","attack":2924,"attackFrequency":15,"range":250,"damageOverTime":2436,"skillId":623},
-  {"id":10,"name":"极狗-W56","model":"hero/hero_dog04","icon":"hero/hero_avatar_10","attack":959,"attackFrequency":15,"range":350,"damageOverTime":3633,"skillId":624},
-  {"id":11,"name":"机甲超狗","model":"hero/hero_dog05","icon":"hero/hero_avatar_12","attack":619,"attackFrequency":15,"range":200,"damageOverTime":4830,"skillId":625},
-  {"id":12,"name":"胖狗号","model":"hero/hero_dog06","icon":"hero/hero_avatar_11","attack":928,"attackFrequency":15,"range":350,"damageOverTime":7245,"skillId":626},
-  {"id":7001,"name":"爆破猴","model":"hero2/hero_monkey01","icon":"hero/monkey_1","attack":198,"attackFrequency":10,"range":250,"damageOverTime":4000,"skillId":631},
-  {"id":7002,"name":"狂暴战士","model":"hero2/hero_monkey02","icon":"hero/monkey_2","attack":1201,"attackFrequency":10,"range":300,"damageOverTime":4000,"skillId":632},
-  {"id":7003,"name":"死亡研究员","model":"hero2/hero_monkey03","icon":"hero/monkey_3","attack":2204,"attackFrequency":10,"range":400,"damageOverTime":4000,"skillId":633},
-  {"id":7004,"name":"毒液","model":"hero2/hero_monkey04","icon":"hero/monkey_4","attack":4577,"attackFrequency":10,"range":250,"damageOverTime":4000,"skillId":634},
-  {"id":7005,"name":"毁灭者","model":"hero2/hero_monkey05","icon":"hero/monkey_5","attack":6950,"attackFrequency":10,"range":300,"damageOverTime":4000,"skillId":635},
-  {"id":7006,"name":"剧毒博士","model":"hero2/hero_monkey06","icon":"hero/monkey_6","attack":10425,"attackFrequency":10,"range":400,"damageOverTime":4000,"skillId":636},
-  {"id":8001,"name":"急冻战士","model":"hero2/hero_penguin01","icon":"hero/peng_1","attack":270,"attackFrequency":15,"range":200,"damageOverTime":0,"skillId":641},
-  {"id":8002,"name":"冰枪手","model":"hero2/hero_penguin02","icon":"hero/peng_2","attack":1576,"attackFrequency":15,"range":200,"damageOverTime":0,"skillId":642},
-  {"id":8003,"name":"零度号","model":"hero2/hero_penguin03","icon":"hero/peng_3","attack":2882,"attackFrequency":15,"range":250,"damageOverTime":0,"skillId":643},
-  {"id":8004,"name":"天才企鹅","model":"hero2/hero_penguin04","icon":"hero/peng_4","attack":1856,"attackFrequency":15,"range":150,"damageOverTime":0,"skillId":644},
-  {"id":8005,"name":"冰冷之心","model":"hero2/hero_penguin05","icon":"hero/peng_5","attack":2430,"attackFrequency":15,"range":200,"damageOverTime":0,"skillId":645},
-  {"id":8006,"name":"帝皇鹅","model":"hero2/hero_penguin06","icon":"hero/peng_6","attack":3645,"attackFrequency":15,"range":200,"damageOverTime":0,"skillId":646},
+  {"id":1,"name":"喷气式K-8","model":"hero/hero_cat","icon":"hero/hero_avatar_1","attack":245,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":200,"damageOverTime":0,"skillId":611},
+  {"id":2,"name":"突袭者","model":"hero/hero_cat02","icon":"hero/hero_avatar_2","attack":509,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":400,"damageOverTime":0,"skillId":612},
+  {"id":3,"name":"飞天摇滚","model":"hero/hero_cat03","icon":"hero/hero_avatar_3","attack":773,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":250,"damageOverTime":0,"skillId":613},
+  {"id":4,"name":"钢铁猫侠","model":"hero/hero_cat04","icon":"hero/hero_avatar_4","attack":1274,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":300,"damageOverTime":0,"skillId":614},
+  {"id":5,"name":"猫女王","model":"hero/hero_cat05","icon":"hero/hero_avatar_5","attack":4407,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":400,"damageOverTime":0,"skillId":615},
+  {"id":6,"name":"猫仙博士","model":"hero/hero_cat06","icon":"hero/hero_avatar_6","attack":6610,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":300,"damageOverTime":0,"skillId":616},
+  {"id":7,"name":"小狗警卫","model":"hero/hero_dog01","icon":"hero/hero_avatar_7","attack":72,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":200,"damageOverTime":250,"skillId":621},
+  {"id":8,"name":"火炮狼","model":"hero/hero_dog02","icon":"hero/hero_avatar_8","attack":1498,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":200,"damageOverTime":1343,"skillId":622},
+  {"id":9,"name":"导弹狗","model":"hero/hero_dog03","icon":"hero/hero_avatar_9","attack":2924,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":250,"damageOverTime":2436,"skillId":623},
+  {"id":10,"name":"极狗-W56","model":"hero/hero_dog04","icon":"hero/hero_avatar_10","attack":959,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":350,"damageOverTime":3633,"skillId":624},
+  {"id":11,"name":"机甲超狗","model":"hero/hero_dog05","icon":"hero/hero_avatar_12","attack":619,"attackFrequency":15,"attackDelay":1.5,"damageDelay":1.1,"range":200,"damageOverTime":4830,"skillId":625},
+  {"id":12,"name":"胖狗号","model":"hero/hero_dog06","icon":"hero/hero_avatar_11","attack":928,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":350,"damageOverTime":7245,"skillId":626},
+  {"id":7001,"name":"爆破猴","model":"hero2/hero_monkey01","icon":"hero/monkey_1","attack":198,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.3,"range":250,"damageOverTime":4000,"skillId":631},
+  {"id":7002,"name":"狂暴战士","model":"hero2/hero_monkey02","icon":"hero/monkey_2","attack":1201,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.3,"range":300,"damageOverTime":4000,"skillId":632},
+  {"id":7003,"name":"死亡研究员","model":"hero2/hero_monkey03","icon":"hero/monkey_3","attack":2204,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.3,"range":400,"damageOverTime":4000,"skillId":633},
+  {"id":7004,"name":"毒液","model":"hero2/hero_monkey04","icon":"hero/monkey_4","attack":4577,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.7,"range":250,"damageOverTime":4000,"skillId":634},
+  {"id":7005,"name":"毁灭者","model":"hero2/hero_monkey05","icon":"hero/monkey_5","attack":6950,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.4,"range":300,"damageOverTime":4000,"skillId":635},
+  {"id":7006,"name":"剧毒博士","model":"hero2/hero_monkey06","icon":"hero/monkey_6","attack":10425,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.6,"range":400,"damageOverTime":4000,"skillId":636},
+  {"id":8001,"name":"急冻战士","model":"hero2/hero_penguin01","icon":"hero/peng_1","attack":270,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.4,"range":200,"damageOverTime":0,"skillId":641},
+  {"id":8002,"name":"冰枪手","model":"hero2/hero_penguin02","icon":"hero/peng_2","attack":1576,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.3,"range":200,"damageOverTime":0,"skillId":642},
+  {"id":8003,"name":"零度号","model":"hero2/hero_penguin03","icon":"hero/peng_3","attack":2882,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.5,"range":250,"damageOverTime":0,"skillId":643},
+  {"id":8004,"name":"天才企鹅","model":"hero2/hero_penguin04","icon":"hero/peng_4","attack":1856,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.2,"range":150,"damageOverTime":0,"skillId":644},
+  {"id":8005,"name":"冰冷之心","model":"hero2/hero_penguin05","icon":"hero/peng_5","attack":2430,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.7,"range":200,"damageOverTime":0,"skillId":645},
+  {"id":8006,"name":"帝皇鹅","model":"hero2/hero_penguin06","icon":"hero/peng_6","attack":3645,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.7,"range":200,"damageOverTime":0,"skillId":646},
 ];
 
 export const originalHeroAttributes: number[][][] = [

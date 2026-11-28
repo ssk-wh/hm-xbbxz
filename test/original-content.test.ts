@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { chapters, enemyDefinitions, heroDefinitions, levels, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
+import { originalHeroes, originalTowerAttributes } from '../entry/src/main/ets/game/originalData';
 import { GameEngine } from '../entry/src/main/ets/game/engine';
 import { LevelDefinition } from '../entry/src/main/ets/game/model';
 
@@ -38,6 +39,16 @@ test('ships the verified sixteen chapters and original roster', () => {
   assert.ok(enemyDefinitions.every((enemy) => enemy.asset.length === 0 ||
     existsSync(`entry/src/main/resources/rawfile/${enemy.asset}`)));
   assert.ok(skills.every((skill) => existsSync(`entry/src/main/resources/rawfile/${skill.asset}`)));
+});
+
+test('uses recovered attack cadence ranges and hero delays', () => {
+  const tower = towerDefinitions[0];
+  const towerRow = originalTowerAttributes[0][0];
+  assert.equal(tower.attackInterval, towerRow[1] * 0.05);
+  assert.ok(Math.abs(tower.range - towerRow[2] * 0.1 * 225 / 56) < 0.000001);
+  assert.equal(heroDefinitions[0].attackInterval, originalHeroes[0].attackDelay);
+  assert.ok(Math.abs(heroDefinitions[0].range - originalHeroes[0].range * 0.1 * 225 / 56) < 0.000001);
+  assert.ok(enemyDefinitions.every((enemy) => enemy.armor === 0 && enemy.magicResist === 0));
 });
 
 test('uses recovered original map geometry and backgrounds', () => {
@@ -111,5 +122,5 @@ test('selected hero attacks enemies automatically', () => {
     engine.update(0.05);
   }
   assert.ok(events.includes('shoot'));
-  assert.ok(engine.enemies.length === 0 || engine.enemies[0].hp < engine.enemies[0].maxHp);
+  assert.ok(events.includes('hit'));
 });

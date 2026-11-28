@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GameEngine } from '../entry/src/main/ets/game/engine';
-import { BattleEvent, EnemyDefinition, LevelDefinition, TowerDefinition } from '../entry/src/main/ets/game/model';
+import { BattleEvent, EnemyDefinition, LevelDefinition, SkillDefinition, TowerDefinition } from '../entry/src/main/ets/game/model';
 import { enemy, level, strike, tower } from './fixtures';
 
 function createEngine(): GameEngine {
@@ -163,6 +163,46 @@ test('spawns land air and branch enemies on their original routes', () => {
     ['air', 0, 100],
     ['branch', 0, 200],
   ]);
+});
+
+test('area skills center on the first enemy and use maximum health ratios', () => {
+  const areaSkill: SkillDefinition = { ...strike, radius: 80, value: 10 };
+  const bossSkill: SkillDefinition = {
+    ...strike,
+    damageRate: 1,
+    bossDamageRate: 0.1,
+    value: 0,
+  };
+  const areaLevel: LevelDefinition = {
+    ...level,
+    waves: [{
+      ...level.waves[0],
+      groups: [
+        { enemyId: 'grunt', count: 1, startTime: 0, interval: 1 },
+        { enemyId: 'grunt', count: 1, startTime: 1, interval: 1 },
+      ],
+    }],
+  };
+  const areaEngine = new GameEngine(areaLevel, [], [enemy], [areaSkill]);
+  areaEngine.startWave();
+  advance(areaEngine, 1.1);
+  assert.equal(areaEngine.castSkill('strike'), true);
+  assert.equal(areaEngine.enemies[0].hp, 40);
+  assert.equal(areaEngine.enemies[1].hp, 50);
+
+  const boss: EnemyDefinition = { ...enemy, hp: 100, boss: true };
+  const bossLevel: LevelDefinition = {
+    ...level,
+    waves: [{
+      ...level.waves[0],
+      groups: [{ enemyId: 'grunt', count: 1, startTime: 0, interval: 1 }],
+    }],
+  };
+  const bossEngine = new GameEngine(bossLevel, [], [boss], [bossSkill]);
+  bossEngine.startWave();
+  bossEngine.update(0.05);
+  assert.equal(bossEngine.castSkill('strike'), true);
+  assert.equal(bossEngine.enemies[0].hp, 90);
 });
 
 test('multiple waves return to preparation before the final victory', () => {
