@@ -12,7 +12,7 @@ import {
 } from '../entry/src/main/ets/game/content';
 import { originalEnemies, originalHeroes, originalLevels, originalTowerAttributes } from '../entry/src/main/ets/game/originalData';
 import { GameEngine } from '../entry/src/main/ets/game/engine';
-import { LevelDefinition } from '../entry/src/main/ets/game/model';
+import { BUFF_FROZEN, BUFF_INC_DMG, BUFF_POISON, BUFF_SLOW, LevelDefinition } from '../entry/src/main/ets/game/model';
 
 function twoSlotLevel(): LevelDefinition {
   return {
@@ -154,7 +154,46 @@ test('uses recovered attack cadence ranges and hero delays', () => {
   assert.ok(Math.abs(tower.range - towerRow[2] * 0.1 * 225 / 56) < 0.000001);
   assert.equal(heroDefinitions[0].attackInterval, originalHeroes[0].attackDelay);
   assert.ok(Math.abs(heroDefinitions[0].range - originalHeroes[0].range * 0.1 * 225 / 56) < 0.000001);
-  assert.ok(enemyDefinitions.every((enemy) => enemy.armor === 0 && enemy.magicResist === 0));
+});
+
+test('uses original critical splash and attack effect tables', () => {
+  const projectionScale = 225 / 56;
+  const tower = (id: number) => towerDefinitions.find((item) => item.sourceId === id)!;
+  const hero = (id: number) => heroDefinitions.find((item) => item.sourceId === id)!;
+  assert.ok(towerDefinitions.every((item) => item.critChance === 500 && item.critBonus === 5000));
+  assert.ok(heroDefinitions.every((item) => item.critChance === 500 && item.critBonus === 5000));
+  assert.equal(tower(13).splashRadius, 9 * projectionScale);
+  assert.equal(tower(14).splashRadius, 15 * projectionScale);
+  assert.equal(tower(16).splashRadius, 9 * projectionScale);
+  assert.equal(hero(7).splashRadius, 9 * projectionScale);
+  assert.equal(hero(12).splashRadius, 12 * projectionScale);
+  assert.deepEqual(tower(21).attackEffectsByLevel[0], [
+    { buffId: BUFF_POISON, duration: 2.6, value: 15 },
+  ]);
+  assert.deepEqual(tower(31).attackEffectsByLevel[0], [
+    { buffId: BUFF_SLOW, duration: 2, value: 20 },
+  ]);
+  assert.deepEqual(tower(33).attackEffectsByLevel[0], [
+    { buffId: BUFF_FROZEN, duration: 0.2 },
+  ]);
+  assert.deepEqual(tower(36).attackEffectsByLevel[3], [
+    { buffId: BUFF_FROZEN, duration: 0.2 },
+  ]);
+  assert.deepEqual(tower(36).attackEffectsByLevel[4], [
+    { buffId: BUFF_FROZEN, duration: 0.2 },
+    { buffId: BUFF_INC_DMG, duration: 0.5, value: 0.2 },
+  ]);
+  assert.deepEqual(hero(7).attackEffects, []);
+  assert.deepEqual(hero(7001).attackEffects, [
+    { buffId: BUFF_POISON, duration: 2.6 },
+  ]);
+  assert.equal(hero(7001).effectDamage, 4000);
+  assert.deepEqual(hero(8001).attackEffects, [
+    { buffId: BUFF_FROZEN, duration: 0.2 },
+  ]);
+  assert.deepEqual(hero(8002).attackEffects, [
+    { buffId: BUFF_SLOW, duration: 2, value: 20 },
+  ]);
 });
 
 test('uses recovered original map geometry and backgrounds', () => {

@@ -21,6 +21,7 @@
 - 存档使用 `@kit.ArkData` preferences，资源使用 `resourceManager`，音频使用本地 AudioKit/MediaKit；不得加入联网权限或网络请求。
 - `entry/src/main/ets/game/originalData.ts` 是从已验证配置生成的，不手工改数据；修改生成器后重新生成并核对差异。
 - 地图几何在 `entry/src/main/ets/game/content.ts`，单位渲染在 `renderer.ets`，交互与布局在 `BattleView.ets`。雪地地图的 `(-200,1,-200)` / `(300,1,300)` 原始点是视口外传送标记，投影坐标不能“修正”；引擎对投影后超过 1000 单位的相邻路段做零耗时传送。
+- 战斗效果使用真实 Buff ID 与原表 `AtkEffect` 数组；不得把错误提取的 `51/101` 当作 Buff ID，也不得恢复虚构护甲/魔抗。`can_attack()` 只判断 HP 和不可见状态，减速/冻结期间仍要刷新后续攻击效果。完整事实见 `.qoder/skills/xbbxz-offline-port/references/project-facts.md`。
 - 新增玩法必须同时补充 `test/*.test.ts` 回归测试。
 
 ## 验证与构建

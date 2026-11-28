@@ -1,8 +1,13 @@
 import {
+  AttackEffect,
   BattleEvent,
   BattlePhase,
   BattleSnapshot,
-  DamageType,
+  BUFF_FROZEN,
+  BUFF_INC_DMG,
+  BUFF_POISON,
+  BUFF_SLOW,
+  BUFF_TRIGGER_INTERVAL,
   Enemy,
   EnemyDefinition,
   Hero,
@@ -40,9 +45,28 @@ interface PathRoute {
   start: Point;
 }
 
-const PHYSICAL_ARMOR_FACTOR = 100;
 // Original viewport-exit markers project beyond 1000 units; normal recovered segments stay below 250.
 const TELEPORT_SEGMENT_LENGTH = 1000;
+
+export interface AttackDamage {
+  amount: number;
+  critical: boolean;
+}
+
+export function rollAttackDamage(
+  baseDamage: number,
+  critChance: number,
+  critBonus: number,
+  randomSource: () => number = Math.random,
+): AttackDamage {
+  const critical = Math.floor(randomSource() * 10000) + 1 <= critChance;
+  return {
+    amount: critical
+      ? Math.floor((1 + critBonus * 0.0001) * baseDamage)
+      : baseDamage,
+    critical,
+  };
+}
 
 export function isTeleportSegment(start: Point, end: Point): boolean {
   return Math.hypot(end.x - start.x, end.y - start.y) > TELEPORT_SEGMENT_LENGTH;
@@ -85,6 +109,7 @@ export class GameEngine {
   private nextEffectId: number = 1;
   private hasteRemaining: number = 0;
   private readonly onEvent?: (event: BattleEvent) => void;
+  private readonly randomSource: () => number;
 
   constructor(
     level: LevelDefinition,
@@ -94,6 +119,7 @@ export class GameEngine {
     onEvent?: (event: BattleEvent) => void,
     heroDefinition?: HeroDefinition,
     startingCoins?: number,
+    randomSource: () => number = Math.random,
   ) {
     this.level = level;
     this.towerDefinitions = towerDefinitions;
@@ -102,6 +128,7 @@ export class GameEngine {
     this.gold = startingCoins ?? level.startingCoins;
     this.lives = level.startLives;
     this.onEvent = onEvent;
+    this.randomSource = randomSource;
     if (heroDefinition) {
       this.heroDefinition = heroDefinition;
       this.hero.definitionId = heroDefinition.id;
@@ -400,7 +427,7 @@ export class GameEngine {
         amount = Math.floor(enemy.maxHp * rate);
       }
       if (amount > 0) {
-        this.damageEnemy(enemy, amount, 'true', 1, 0);
+        this.damageEnemy(enemy, amount);
       }
       if (enemy.alive && definition.kind === 'stun') {
         enemy.stunRemaining = Math.max(enemy.stunRemaining, definition.duration);
@@ -506,11 +533,25 @@ export class GameEngine {
       enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
       enemy.stunRemaining = Math.max(0, enemy.stunRemaining - dt);
       if (enemy.poisonRemaining > 0) {
-        this.damageEnemy(enemy, enemy.poisonDamage * dt, 'magic', 1, 0);
+        enemy.poisonTriggerRemaining -= dt;
+        if (enemy.poisonTriggerRemaining <= 1e-9) {
+          const poisonDamage = rollAttackDamage(
+            enemy.poisonDamage,
+            enemy.poisonCritChance,
+            enemy.poisonCritBonus,
+            this.randomSource,
+          );
+          this.damageEnemy(enemy, poisonDamage.amount);
+          enemy.poisonTriggerRemaining += BUFF_TRIGGER_INTERVAL;
+        }
         if (!enemy.alive) {
           continue;
         }
         enemy.poisonRemaining = Math.max(0, enemy.poisonRemaining - dt);
+        if (enemy.poisonRemaining === 0) {
+          enemy.poisonDamage = 0;
+          enemy.poisonTriggerRemaining = 0;
+        }
       }
       if (enemy.slowRemaining > 0) {
         enemy.slowRemaining = Math.max(0, enemy.slowRemaining - dt);
@@ -598,11 +639,12 @@ export class GameEngine {
       projectile.damage = this.getTowerDamage(definition, tower.level);
       projectile.damageType = definition.damageType;
       projectile.splashRadius = definition.splashRadius;
-      projectile.slowRatio = definition.slowRatio;
-      projectile.slowDuration = definition.slowDuration;
-      projectile.poisonDamage = definition.poisonDamage ?? 0;
-      projectile.poisonDuration = definition.poisonDuration ?? 0;
-      projectile.stunDuration = definition.stunDuration ?? 0;
+      projectile.critChance = definition.critChance;
+      projectile.critBonus = definition.critBonus;
+      projectile.effectDamage = definition.attackEffectsByLevel[tower.level - 1]?.find(
+        (effect) => effect.buffId === BUFF_POISON,
+      )?.value ?? 0;
+      projectile.attackEffects = definition.attackEffectsByLevel[tower.level - 1] ?? [];
       this.projectiles.push(projectile);
       tower.cooldown = definition.attackInterval;
       tower.attackFlash = 0.12;
@@ -645,6 +687,11 @@ export class GameEngine {
     projectile.speed = definition.projectileSpeed;
     projectile.damage = definition.damage;
     projectile.damageType = definition.damageType;
+    projectile.splashRadius = definition.splashRadius;
+    projectile.critChance = definition.critChance;
+    projectile.critBonus = definition.critBonus;
+    projectile.effectDamage = definition.effectDamage;
+    projectile.attackEffects = definition.attackEffects;
     this.projectiles.push(projectile);
     this.hero.cooldown = definition.attackInterval;
     this.hero.attackFlash = 0.12;
@@ -754,20 +801,23 @@ export class GameEngine {
         (enemy) => enemy.alive && Math.hypot(enemy.x - target.x, enemy.y - target.y) <= projectile.splashRadius,
       )
       : [target];
+    let totalDamage = 0;
     for (const enemy of victims) {
-      this.damageEnemy(
-        enemy,
+      const attack = rollAttackDamage(
         projectile.damage,
-        projectile.damageType,
-        projectile.slowRatio,
-        projectile.slowDuration,
+        projectile.critChance,
+        projectile.critBonus,
+        this.randomSource,
       );
-      if (enemy.alive && (projectile.poisonDamage ?? 0) > 0) {
-        enemy.poisonDamage = Math.max(enemy.poisonDamage, projectile.poisonDamage ?? 0);
-        enemy.poisonRemaining = Math.max(enemy.poisonRemaining, projectile.poisonDuration ?? 0);
-      }
-      if (enemy.alive && (projectile.stunDuration ?? 0) > 0) {
-        enemy.stunRemaining = Math.max(enemy.stunRemaining, projectile.stunDuration ?? 0);
+      totalDamage += this.damageEnemy(enemy, attack.amount);
+      if (enemy.alive) {
+        this.applyAttackEffects(
+          enemy,
+          projectile.attackEffects,
+          projectile.effectDamage,
+          projectile.critChance,
+          projectile.critBonus,
+        );
       }
     }
     this.addEffect(
@@ -777,32 +827,66 @@ export class GameEngine {
       projectile.splashRadius > 0 ? projectile.splashRadius : 18,
       projectile.splashRadius > 0 ? 0.35 : 0.16,
     );
-    this.emit('hit', target.x, target.y, projectile.damage, '');
+    this.emit('hit', target.x, target.y, totalDamage, '');
   }
 
-  private damageEnemy(
+  private applyAttackEffects(
     enemy: Enemy,
-    amount: number,
-    damageType: DamageType,
-    slowRatio: number,
-    slowDuration: number,
+    effects: AttackEffect[],
+    defaultDamage: number,
+    critChance: number,
+    critBonus: number,
   ): void {
     if (!enemy.alive) {
       return;
     }
     const definition = this.enemyMap.get(enemy.definitionId);
-    let damage = amount;
-    if (definition && damageType === 'physical') {
-      damage *= PHYSICAL_ARMOR_FACTOR / (PHYSICAL_ARMOR_FACTOR + Math.max(0, definition.armor));
-    } else if (definition && damageType === 'magic') {
-      damage *= PHYSICAL_ARMOR_FACTOR / (PHYSICAL_ARMOR_FACTOR + Math.max(0, definition.magicResist));
+    for (const effect of effects) {
+      const value = effect.value ?? defaultDamage;
+      let duration = effect.duration;
+      if (effect.buffId === BUFF_FROZEN && definition?.frozenTime !== undefined) {
+        duration = 0.2;
+      }
+      if (effect.buffId === BUFF_INC_DMG) {
+        enemy.incDamageRate = value;
+      }
+      if (effect.buffId === BUFF_POISON) {
+        const previousRemaining = enemy.poisonRemaining;
+        enemy.poisonDamage = value;
+        enemy.poisonRemaining = duration;
+        if (previousRemaining <= 0) {
+          enemy.poisonCritChance = critChance;
+          enemy.poisonCritBonus = critBonus;
+          enemy.poisonTriggerRemaining = BUFF_TRIGGER_INTERVAL;
+        } else {
+          enemy.poisonTriggerRemaining = Math.max(
+            0,
+            BUFF_TRIGGER_INTERVAL + duration - previousRemaining,
+          );
+        }
+      } else if (effect.buffId === BUFF_SLOW) {
+        enemy.slowRatio = 1 - value * 0.01;
+        enemy.slowRemaining = duration;
+      } else if (effect.buffId === BUFF_FROZEN) {
+        enemy.stunRemaining = duration;
+      }
     }
-    enemy.hp -= damage;
+  }
+
+  private damageEnemy(enemy: Enemy, amount: number): number {
+    if (!enemy.alive) {
+      return 0;
+    }
+    const damage = Math.floor(amount);
+    if (damage <= 0) {
+      return 0;
+    }
+    const definition = this.enemyMap.get(enemy.definitionId);
+    const appliedDamage = definition?.boss
+      ? damage + (enemy.incDamageRate >= 0 ? Math.ceil(enemy.incDamageRate * damage) : 0)
+      : enemy.hp;
+    enemy.hp -= appliedDamage;
     enemy.hitFlash = 0.1;
-    if (slowDuration > 0 && slowRatio < enemy.slowRatio) {
-      enemy.slowRatio = slowRatio;
-      enemy.slowRemaining = Math.max(enemy.slowRemaining, slowDuration);
-    }
     if (enemy.hp <= 0) {
       enemy.alive = false;
       if (definition) {
@@ -812,6 +896,7 @@ export class GameEngine {
         this.emit('kill', enemy.x, enemy.y, this.level.coinGain, definition.id);
       }
     }
+    return appliedDamage;
   }
 
   private removeDeadEnemies(): void {

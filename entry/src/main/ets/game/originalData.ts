@@ -11,6 +11,9 @@ export interface OriginalTowerCard {
   bullet: string;
   gunsightYLimit: number;
   attrBase: number;
+  splashRange: number;
+  critChance: number;
+  critBonus: number;
 }
 
 export interface OriginalEnemy {
@@ -81,8 +84,11 @@ export interface OriginalHero {
   attackDelay: number;
   damageDelay: number;
   range: number;
-  damageOverTime: number;
+  effectDamage: number;
   skillId: number;
+  splashRange: number;
+  critChance: number;
+  critBonus: number;
 }
 
 export interface OriginalSkillLevel {
@@ -114,30 +120,30 @@ export interface OriginalActiveSkill {
 }
 
 export const originalTowerCards: OriginalTowerCard[] = [
-  {"id":1,"type":1,"nameId":105,"name":"轻机枪","descriptionId":250,"description":"超快攻速","model":"tower/tower_normal_a","bullet":"effect/bullet/normal_a_attack","gunsightYLimit":0,"attrBase":100},
-  {"id":2,"type":1,"nameId":106,"name":"狙击炮","descriptionId":252,"description":"远程狙击","model":"tower/tower_normal_b","bullet":"effect/bullet/normal_b","gunsightYLimit":0,"attrBase":200},
-  {"id":3,"type":1,"nameId":107,"name":"电磁炮","descriptionId":254,"description":"电磁攻击","model":"tower/tower_normal_c","bullet":"effect/bullet/normal_c","gunsightYLimit":0,"attrBase":300},
-  {"id":4,"type":1,"nameId":108,"name":"离子机枪","descriptionId":256,"description":"未来科技","model":"tower/tower_normal_s","bullet":"effect/bullet/normal_s_attack","gunsightYLimit":4,"attrBase":400},
-  {"id":5,"type":1,"nameId":109,"name":"粒子炮","descriptionId":258,"description":"远程打击","model":"tower/tower_normal_s1","bullet":"effect/bullet/normal_s1","gunsightYLimit":4,"attrBase":500},
-  {"id":6,"type":1,"nameId":110,"name":"聚粒子枪","descriptionId":260,"description":"超快射速","model":"tower/tower_normal_s2","bullet":"effect/bullet/normal_s2_attack","gunsightYLimit":4,"attrBase":600},
-  {"id":11,"type":2,"nameId":111,"name":"迫击炮","descriptionId":262,"description":"迫击炮弹","model":"tower/tower_missile_a","bullet":"effect/bullet/missile_a","gunsightYLimit":0,"attrBase":1100},
-  {"id":12,"type":2,"nameId":112,"name":"火箭炮","descriptionId":264,"description":"追踪导弹","model":"tower/tower_missile_b","bullet":"effect/bullet/missile_b","gunsightYLimit":0,"attrBase":1200},
-  {"id":13,"type":2,"nameId":113,"name":"等离子炮","descriptionId":266,"description":"电浆炮弹","model":"tower/tower_missile_c","bullet":"effect/bullet/missile_c","gunsightYLimit":0,"attrBase":1300},
-  {"id":14,"type":2,"nameId":114,"name":"核弹发射器","descriptionId":268,"description":"全屏射程","model":"tower/tower_missile_s","bullet":"effect/bullet/missile_s_launch","gunsightYLimit":0,"attrBase":1400},
-  {"id":15,"type":2,"nameId":115,"name":"暴风火箭","descriptionId":270,"description":"连射导弹","model":"tower/tower_missile_s1","bullet":"effect/bullet/missile_s1","gunsightYLimit":0,"attrBase":1500},
-  {"id":16,"type":2,"nameId":116,"name":"核粒子炮","descriptionId":272,"description":"离子风暴","model":"tower/tower_missile_s2","bullet":"effect/bullet/missile_s2","gunsightYLimit":0,"attrBase":1600},
-  {"id":21,"type":3,"nameId":117,"name":"剧毒炮","descriptionId":274,"description":"持续毒雾","model":"tower/tower_poison_a","bullet":"effect/bullet/poison_a","gunsightYLimit":0,"attrBase":2100},
-  {"id":22,"type":3,"nameId":118,"name":"强酸炮","descriptionId":276,"description":"浓硫酸液","model":"tower/tower_poison_b","bullet":"effect/bullet/poison_b","gunsightYLimit":0,"attrBase":2200},
-  {"id":23,"type":3,"nameId":119,"name":"腐蚀炮","descriptionId":278,"description":"酸蚀炮弹","model":"tower/tower_poison_c","bullet":"effect/bullet/poison_c","gunsightYLimit":0,"attrBase":2300},
-  {"id":24,"type":3,"nameId":120,"name":"生化炮","descriptionId":280,"description":"范围感染","model":"tower/tower_poison_s","bullet":"effect/bullet/poison_s","gunsightYLimit":0,"attrBase":2400},
-  {"id":25,"type":3,"nameId":121,"name":"浓强酸炮","descriptionId":282,"description":"加强腐蚀","model":"tower/tower_poison_s1","bullet":"effect/bullet/poison_s1","gunsightYLimit":0,"attrBase":2500},
-  {"id":26,"type":3,"nameId":122,"name":"核生化炮","descriptionId":284,"description":"范围感染","model":"tower/tower_poison_s2","bullet":"effect/bullet/poison_s2","gunsightYLimit":0,"attrBase":2600},
-  {"id":31,"type":4,"nameId":123,"name":"凝胶炮","descriptionId":286,"description":"粘液炮弹","model":"tower/tower_frozen_a","bullet":"effect/bullet/frozen_a","gunsightYLimit":0,"attrBase":3100},
-  {"id":32,"type":4,"nameId":124,"name":"寒风炮","descriptionId":288,"description":"冷气鼓动","model":"tower/tower_frozen_b","bullet":"effect/bullet/frozen_b_attack","gunsightYLimit":0,"attrBase":3200},
-  {"id":33,"type":4,"nameId":125,"name":"霜寒炮","descriptionId":290,"description":"液氮炮弹","model":"tower/tower_frozen_c","bullet":"effect/bullet/frozen_c","gunsightYLimit":0,"attrBase":3300},
-  {"id":34,"type":4,"nameId":126,"name":"霜冻炮","descriptionId":292,"description":"极寒领域","model":"tower/tower_frozen_s","bullet":"effect/bullet/frozen_s_attack","gunsightYLimit":0,"attrBase":3400},
-  {"id":35,"type":4,"nameId":127,"name":"凝冰炮","descriptionId":294,"description":"冰锥风暴","model":"tower/tower_frozen_s1","bullet":"effect/bullet/frozen_s1_attack","gunsightYLimit":0,"attrBase":3500},
-  {"id":36,"type":4,"nameId":128,"name":"极寒炮","descriptionId":296,"description":"冰幕喷射","model":"tower/tower_frozen_s2","bullet":"effect/bullet/frozen_s2_attack","gunsightYLimit":0,"attrBase":3600},
+  {"id":1,"type":1,"nameId":105,"name":"轻机枪","descriptionId":250,"description":"超快攻速","model":"tower/tower_normal_a","bullet":"effect/bullet/normal_a_attack","gunsightYLimit":0,"attrBase":100,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":2,"type":1,"nameId":106,"name":"狙击炮","descriptionId":252,"description":"远程狙击","model":"tower/tower_normal_b","bullet":"effect/bullet/normal_b","gunsightYLimit":0,"attrBase":200,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":3,"type":1,"nameId":107,"name":"电磁炮","descriptionId":254,"description":"电磁攻击","model":"tower/tower_normal_c","bullet":"effect/bullet/normal_c","gunsightYLimit":0,"attrBase":300,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":4,"type":1,"nameId":108,"name":"离子机枪","descriptionId":256,"description":"未来科技","model":"tower/tower_normal_s","bullet":"effect/bullet/normal_s_attack","gunsightYLimit":4,"attrBase":400,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":5,"type":1,"nameId":109,"name":"粒子炮","descriptionId":258,"description":"远程打击","model":"tower/tower_normal_s1","bullet":"effect/bullet/normal_s1","gunsightYLimit":4,"attrBase":500,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":6,"type":1,"nameId":110,"name":"聚粒子枪","descriptionId":260,"description":"超快射速","model":"tower/tower_normal_s2","bullet":"effect/bullet/normal_s2_attack","gunsightYLimit":4,"attrBase":600,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":11,"type":2,"nameId":111,"name":"迫击炮","descriptionId":262,"description":"迫击炮弹","model":"tower/tower_missile_a","bullet":"effect/bullet/missile_a","gunsightYLimit":0,"attrBase":1100,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":12,"type":2,"nameId":112,"name":"火箭炮","descriptionId":264,"description":"追踪导弹","model":"tower/tower_missile_b","bullet":"effect/bullet/missile_b","gunsightYLimit":0,"attrBase":1200,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":13,"type":2,"nameId":113,"name":"等离子炮","descriptionId":266,"description":"电浆炮弹","model":"tower/tower_missile_c","bullet":"effect/bullet/missile_c","gunsightYLimit":0,"attrBase":1300,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":14,"type":2,"nameId":114,"name":"核弹发射器","descriptionId":268,"description":"全屏射程","model":"tower/tower_missile_s","bullet":"effect/bullet/missile_s_launch","gunsightYLimit":0,"attrBase":1400,"splashRange":15,"critChance":500,"critBonus":5000},
+  {"id":15,"type":2,"nameId":115,"name":"暴风火箭","descriptionId":270,"description":"连射导弹","model":"tower/tower_missile_s1","bullet":"effect/bullet/missile_s1","gunsightYLimit":0,"attrBase":1500,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":16,"type":2,"nameId":116,"name":"核粒子炮","descriptionId":272,"description":"离子风暴","model":"tower/tower_missile_s2","bullet":"effect/bullet/missile_s2","gunsightYLimit":0,"attrBase":1600,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":21,"type":3,"nameId":117,"name":"剧毒炮","descriptionId":274,"description":"持续毒雾","model":"tower/tower_poison_a","bullet":"effect/bullet/poison_a","gunsightYLimit":0,"attrBase":2100,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":22,"type":3,"nameId":118,"name":"强酸炮","descriptionId":276,"description":"浓硫酸液","model":"tower/tower_poison_b","bullet":"effect/bullet/poison_b","gunsightYLimit":0,"attrBase":2200,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":23,"type":3,"nameId":119,"name":"腐蚀炮","descriptionId":278,"description":"酸蚀炮弹","model":"tower/tower_poison_c","bullet":"effect/bullet/poison_c","gunsightYLimit":0,"attrBase":2300,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":24,"type":3,"nameId":120,"name":"生化炮","descriptionId":280,"description":"范围感染","model":"tower/tower_poison_s","bullet":"effect/bullet/poison_s","gunsightYLimit":0,"attrBase":2400,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":25,"type":3,"nameId":121,"name":"浓强酸炮","descriptionId":282,"description":"加强腐蚀","model":"tower/tower_poison_s1","bullet":"effect/bullet/poison_s1","gunsightYLimit":0,"attrBase":2500,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":26,"type":3,"nameId":122,"name":"核生化炮","descriptionId":284,"description":"范围感染","model":"tower/tower_poison_s2","bullet":"effect/bullet/poison_s2","gunsightYLimit":0,"attrBase":2600,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":31,"type":4,"nameId":123,"name":"凝胶炮","descriptionId":286,"description":"粘液炮弹","model":"tower/tower_frozen_a","bullet":"effect/bullet/frozen_a","gunsightYLimit":0,"attrBase":3100,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":32,"type":4,"nameId":124,"name":"寒风炮","descriptionId":288,"description":"冷气鼓动","model":"tower/tower_frozen_b","bullet":"effect/bullet/frozen_b_attack","gunsightYLimit":0,"attrBase":3200,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":33,"type":4,"nameId":125,"name":"霜寒炮","descriptionId":290,"description":"液氮炮弹","model":"tower/tower_frozen_c","bullet":"effect/bullet/frozen_c","gunsightYLimit":0,"attrBase":3300,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":34,"type":4,"nameId":126,"name":"霜冻炮","descriptionId":292,"description":"极寒领域","model":"tower/tower_frozen_s","bullet":"effect/bullet/frozen_s_attack","gunsightYLimit":0,"attrBase":3400,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":35,"type":4,"nameId":127,"name":"凝冰炮","descriptionId":294,"description":"冰锥风暴","model":"tower/tower_frozen_s1","bullet":"effect/bullet/frozen_s1_attack","gunsightYLimit":0,"attrBase":3500,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":36,"type":4,"nameId":128,"name":"极寒炮","descriptionId":296,"description":"冰幕喷射","model":"tower/tower_frozen_s2","bullet":"effect/bullet/frozen_s2_attack","gunsightYLimit":0,"attrBase":3600,"splashRange":9,"critChance":500,"critBonus":5000},
 ];
 
 export const originalTowerAttributes: number[][][] = [
@@ -2074,30 +2080,30 @@ export const originalMaps: OriginalMap[] = [
 ];
 
 export const originalHeroes: OriginalHero[] = [
-  {"id":1,"name":"喷气式K-8","model":"hero/hero_cat","icon":"hero/hero_avatar_1","attack":245,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":200,"damageOverTime":0,"skillId":611},
-  {"id":2,"name":"突袭者","model":"hero/hero_cat02","icon":"hero/hero_avatar_2","attack":509,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":400,"damageOverTime":0,"skillId":612},
-  {"id":3,"name":"飞天摇滚","model":"hero/hero_cat03","icon":"hero/hero_avatar_3","attack":773,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":250,"damageOverTime":0,"skillId":613},
-  {"id":4,"name":"钢铁猫侠","model":"hero/hero_cat04","icon":"hero/hero_avatar_4","attack":1274,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":300,"damageOverTime":0,"skillId":614},
-  {"id":5,"name":"猫女王","model":"hero/hero_cat05","icon":"hero/hero_avatar_5","attack":4407,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":400,"damageOverTime":0,"skillId":615},
-  {"id":6,"name":"猫仙博士","model":"hero/hero_cat06","icon":"hero/hero_avatar_6","attack":6610,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":300,"damageOverTime":0,"skillId":616},
-  {"id":7,"name":"小狗警卫","model":"hero/hero_dog01","icon":"hero/hero_avatar_7","attack":72,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":200,"damageOverTime":250,"skillId":621},
-  {"id":8,"name":"火炮狼","model":"hero/hero_dog02","icon":"hero/hero_avatar_8","attack":1498,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":200,"damageOverTime":1343,"skillId":622},
-  {"id":9,"name":"导弹狗","model":"hero/hero_dog03","icon":"hero/hero_avatar_9","attack":2924,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":250,"damageOverTime":2436,"skillId":623},
-  {"id":10,"name":"极狗-W56","model":"hero/hero_dog04","icon":"hero/hero_avatar_10","attack":959,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":350,"damageOverTime":3633,"skillId":624},
-  {"id":11,"name":"机甲超狗","model":"hero/hero_dog05","icon":"hero/hero_avatar_12","attack":619,"attackFrequency":15,"attackDelay":1.5,"damageDelay":1.1,"range":200,"damageOverTime":4830,"skillId":625},
-  {"id":12,"name":"胖狗号","model":"hero/hero_dog06","icon":"hero/hero_avatar_11","attack":928,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":350,"damageOverTime":7245,"skillId":626},
-  {"id":7001,"name":"爆破猴","model":"hero2/hero_monkey01","icon":"hero/monkey_1","attack":198,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.3,"range":250,"damageOverTime":4000,"skillId":631},
-  {"id":7002,"name":"狂暴战士","model":"hero2/hero_monkey02","icon":"hero/monkey_2","attack":1201,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.3,"range":300,"damageOverTime":4000,"skillId":632},
-  {"id":7003,"name":"死亡研究员","model":"hero2/hero_monkey03","icon":"hero/monkey_3","attack":2204,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.3,"range":400,"damageOverTime":4000,"skillId":633},
-  {"id":7004,"name":"毒液","model":"hero2/hero_monkey04","icon":"hero/monkey_4","attack":4577,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.7,"range":250,"damageOverTime":4000,"skillId":634},
-  {"id":7005,"name":"毁灭者","model":"hero2/hero_monkey05","icon":"hero/monkey_5","attack":6950,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.4,"range":300,"damageOverTime":4000,"skillId":635},
-  {"id":7006,"name":"剧毒博士","model":"hero2/hero_monkey06","icon":"hero/monkey_6","attack":10425,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.6,"range":400,"damageOverTime":4000,"skillId":636},
-  {"id":8001,"name":"急冻战士","model":"hero2/hero_penguin01","icon":"hero/peng_1","attack":270,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.4,"range":200,"damageOverTime":0,"skillId":641},
-  {"id":8002,"name":"冰枪手","model":"hero2/hero_penguin02","icon":"hero/peng_2","attack":1576,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.3,"range":200,"damageOverTime":0,"skillId":642},
-  {"id":8003,"name":"零度号","model":"hero2/hero_penguin03","icon":"hero/peng_3","attack":2882,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.5,"range":250,"damageOverTime":0,"skillId":643},
-  {"id":8004,"name":"天才企鹅","model":"hero2/hero_penguin04","icon":"hero/peng_4","attack":1856,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.2,"range":150,"damageOverTime":0,"skillId":644},
-  {"id":8005,"name":"冰冷之心","model":"hero2/hero_penguin05","icon":"hero/peng_5","attack":2430,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.7,"range":200,"damageOverTime":0,"skillId":645},
-  {"id":8006,"name":"帝皇鹅","model":"hero2/hero_penguin06","icon":"hero/peng_6","attack":3645,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.7,"range":200,"damageOverTime":0,"skillId":646},
+  {"id":1,"name":"喷气式K-8","model":"hero/hero_cat","icon":"hero/hero_avatar_1","attack":245,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":200,"effectDamage":0,"skillId":611,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":2,"name":"突袭者","model":"hero/hero_cat02","icon":"hero/hero_avatar_2","attack":509,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":400,"effectDamage":0,"skillId":612,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":3,"name":"飞天摇滚","model":"hero/hero_cat03","icon":"hero/hero_avatar_3","attack":773,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":250,"effectDamage":0,"skillId":613,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":4,"name":"钢铁猫侠","model":"hero/hero_cat04","icon":"hero/hero_avatar_4","attack":1274,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":300,"effectDamage":0,"skillId":614,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":5,"name":"猫女王","model":"hero/hero_cat05","icon":"hero/hero_avatar_5","attack":4407,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":400,"effectDamage":0,"skillId":615,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":6,"name":"猫仙博士","model":"hero/hero_cat06","icon":"hero/hero_avatar_6","attack":6610,"attackFrequency":20,"attackDelay":1.5,"damageDelay":0.75,"range":300,"effectDamage":0,"skillId":616,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":7,"name":"小狗警卫","model":"hero/hero_dog01","icon":"hero/hero_avatar_7","attack":72,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":200,"effectDamage":250,"skillId":621,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":8,"name":"火炮狼","model":"hero/hero_dog02","icon":"hero/hero_avatar_8","attack":1498,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":200,"effectDamage":1343,"skillId":622,"splashRange":9,"critChance":500,"critBonus":5000},
+  {"id":9,"name":"导弹狗","model":"hero/hero_dog03","icon":"hero/hero_avatar_9","attack":2924,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":250,"effectDamage":2436,"skillId":623,"splashRange":10,"critChance":500,"critBonus":5000},
+  {"id":10,"name":"极狗-W56","model":"hero/hero_dog04","icon":"hero/hero_avatar_10","attack":959,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":350,"effectDamage":3633,"skillId":624,"splashRange":11,"critChance":500,"critBonus":5000},
+  {"id":11,"name":"机甲超狗","model":"hero/hero_dog05","icon":"hero/hero_avatar_12","attack":619,"attackFrequency":15,"attackDelay":1.5,"damageDelay":1.1,"range":200,"effectDamage":4830,"skillId":625,"splashRange":12,"critChance":500,"critBonus":5000},
+  {"id":12,"name":"胖狗号","model":"hero/hero_dog06","icon":"hero/hero_avatar_11","attack":928,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.75,"range":350,"effectDamage":7245,"skillId":626,"splashRange":12,"critChance":500,"critBonus":5000},
+  {"id":7001,"name":"爆破猴","model":"hero2/hero_monkey01","icon":"hero/monkey_1","attack":198,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.3,"range":250,"effectDamage":4000,"skillId":631,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":7002,"name":"狂暴战士","model":"hero2/hero_monkey02","icon":"hero/monkey_2","attack":1201,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.3,"range":300,"effectDamage":4000,"skillId":632,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":7003,"name":"死亡研究员","model":"hero2/hero_monkey03","icon":"hero/monkey_3","attack":2204,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.3,"range":400,"effectDamage":4000,"skillId":633,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":7004,"name":"毒液","model":"hero2/hero_monkey04","icon":"hero/monkey_4","attack":4577,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.7,"range":250,"effectDamage":4000,"skillId":634,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":7005,"name":"毁灭者","model":"hero2/hero_monkey05","icon":"hero/monkey_5","attack":6950,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.4,"range":300,"effectDamage":4000,"skillId":635,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":7006,"name":"剧毒博士","model":"hero2/hero_monkey06","icon":"hero/monkey_6","attack":10425,"attackFrequency":10,"attackDelay":1.1,"damageDelay":0.6,"range":400,"effectDamage":4000,"skillId":636,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":8001,"name":"急冻战士","model":"hero2/hero_penguin01","icon":"hero/peng_1","attack":270,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.4,"range":200,"effectDamage":0,"skillId":641,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":8002,"name":"冰枪手","model":"hero2/hero_penguin02","icon":"hero/peng_2","attack":1576,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.3,"range":200,"effectDamage":0,"skillId":642,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":8003,"name":"零度号","model":"hero2/hero_penguin03","icon":"hero/peng_3","attack":2882,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.5,"range":250,"effectDamage":0,"skillId":643,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":8004,"name":"天才企鹅","model":"hero2/hero_penguin04","icon":"hero/peng_4","attack":1856,"attackFrequency":15,"attackDelay":1.5,"damageDelay":0.2,"range":150,"effectDamage":0,"skillId":644,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":8005,"name":"冰冷之心","model":"hero2/hero_penguin05","icon":"hero/peng_5","attack":2430,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.7,"range":200,"effectDamage":0,"skillId":645,"splashRange":0,"critChance":500,"critBonus":5000},
+  {"id":8006,"name":"帝皇鹅","model":"hero2/hero_penguin06","icon":"hero/peng_6","attack":3645,"attackFrequency":15,"attackDelay":1.1,"damageDelay":0.7,"range":200,"effectDamage":0,"skillId":646,"splashRange":0,"critChance":500,"critBonus":5000},
 ];
 
 export const originalHeroAttributes: number[][][] = [

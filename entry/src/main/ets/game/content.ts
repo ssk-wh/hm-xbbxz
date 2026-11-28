@@ -1,4 +1,9 @@
 import {
+  AttackEffect,
+  BUFF_FROZEN,
+  BUFF_INC_DMG,
+  BUFF_POISON,
+  BUFF_SLOW,
   EnemyDefinition,
   HeroDefinition,
   LevelDefinition,
@@ -84,6 +89,23 @@ export function calculateOriginalEnemyHp(
   return levelHp * enemy.hpAdjust / 100;
 }
 
+function createTowerAttackEffects(cardId: number, type: number, rows: number[][]): AttackEffect[][] {
+  return rows.map((row, index) => {
+    const effects: AttackEffect[] = [];
+    if (type === 3) {
+      effects.push({ buffId: BUFF_POISON, duration: 2.6, value: row[3] });
+    } else if (cardId === 31 || cardId === 32 || cardId === 35) {
+      effects.push({ buffId: BUFF_SLOW, duration: 2, value: 20 });
+    } else if (cardId === 33 || cardId === 34 || cardId === 36) {
+      effects.push({ buffId: BUFF_FROZEN, duration: 0.2 });
+      if (cardId === 36 && index >= 4) {
+        effects.push({ buffId: BUFF_INC_DMG, duration: 0.5, value: 0.2 });
+      }
+    }
+    return effects;
+  });
+}
+
 function createTowerDefinitions(): TowerDefinition[] {
   return originalTowerCards.map((card, index) => {
     const rows = originalTowerAttributes[index];
@@ -94,13 +116,6 @@ function createTowerDefinitions(): TowerDefinition[] {
       damageGrowth.push(rows[level][0] - rows[level - 1][0]);
       rangeGrowth.push((rows[level][2] - rows[level - 1][2]) * ATTACK_RANGE_SCALE);
     }
-    const effectId = first[4];
-    const effectValue = first[5];
-    const splashRadius = card.id === 14
-      ? 1000
-      : card.type === 2 || card.id === 24 || card.id === 26 || card.id === 34 || card.id === 36
-        ? 70
-        : 0;
     return {
       id: `tower_${card.id}`,
       name: card.name,
@@ -112,12 +127,10 @@ function createTowerDefinitions(): TowerDefinition[] {
       projectileSpeed: card.type === 2 ? 360 : 560,
       targetMode: card.type === 2 ? 'strong' : 'first',
       targetsFlying: true,
-      splashRadius,
-      slowRatio: effectId === 101 ? Math.max(0.1, 1 - effectValue / 100) : 1,
-      slowDuration: effectId === 101 ? 2 : 0,
-      poisonDamage: effectId === 51 && card.type === 3 ? first[3] : 0,
-      poisonDuration: effectId === 51 && card.type === 3 ? 1 : 0,
-      stunDuration: effectId === 51 && card.type === 4 ? effectValue / 100 : 0,
+      splashRadius: card.splashRange * MAP_PROJECTION_SCALE,
+      critChance: card.critChance,
+      critBonus: card.critBonus,
+      attackEffectsByLevel: createTowerAttackEffects(card.id, card.type, rows),
       maxLevel: rows.length,
       damageGrowth,
       rangeGrowth,
@@ -137,8 +150,6 @@ function createEnemyDefinitions(): EnemyDefinition[] {
       name: enemy.name,
       hp: 0,
       speed: enemy.speed * ENEMY_SPEED_SCALE,
-      armor: 0,
-      magicResist: 0,
       flying: enemy.flying,
       lineType: enemy.lineType,
       leakDamage: enemy.id === 14 ? 5 : boss ? 2 : 1,
@@ -148,8 +159,22 @@ function createEnemyDefinitions(): EnemyDefinition[] {
       scale: Math.max(0.8, Math.min(1.8, enemy.radius * 0.45 + 0.5)),
       energy: enemy.energy,
       boss,
+      frozenTime: enemy.frozenTime === null ? undefined : enemy.frozenTime,
     };
   });
+}
+
+function createHeroAttackEffects(heroId: number): AttackEffect[] {
+  if (heroId >= 7001 && heroId <= 7006) {
+    return [{ buffId: BUFF_POISON, duration: 2.6 }];
+  }
+  if (heroId === 8001 || heroId === 8003 || heroId === 8005) {
+    return [{ buffId: BUFF_FROZEN, duration: 0.2 }];
+  }
+  if (heroId === 8002 || heroId === 8004 || heroId === 8006) {
+    return [{ buffId: BUFF_SLOW, duration: 2, value: 20 }];
+  }
+  return [];
 }
 
 function createHeroDefinitions(): HeroDefinition[] {
@@ -161,6 +186,11 @@ function createHeroDefinitions(): HeroDefinition[] {
     range: hero.range * ATTACK_RANGE_SCALE,
     attackInterval: hero.attackDelay > 0 ? hero.attackDelay : hero.attackFrequency * 0.1,
     projectileSpeed: 620,
+    splashRadius: hero.splashRange * MAP_PROJECTION_SCALE,
+    critChance: hero.critChance,
+    critBonus: hero.critBonus,
+    effectDamage: hero.effectDamage,
+    attackEffects: createHeroAttackEffects(hero.id),
     asset: `game_assets/heroes/hero_${hero.id}.png`,
     sourceId: hero.id,
   }));

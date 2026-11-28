@@ -14,6 +14,18 @@ export interface SlotDefinition {
 export type TargetMode = 'first' | 'strong' | 'near';
 export type DamageType = 'physical' | 'magic' | 'true';
 
+export const BUFF_POISON = 1;
+export const BUFF_SLOW = 2;
+export const BUFF_FROZEN = 3;
+export const BUFF_INC_DMG = 10;
+export const BUFF_TRIGGER_INTERVAL = 0.5;
+
+export interface AttackEffect {
+  buffId: number;
+  duration: number;
+  value?: number;
+}
+
 export interface TowerDefinition {
   id: string;
   name: string;
@@ -26,11 +38,9 @@ export interface TowerDefinition {
   targetMode: TargetMode;
   targetsFlying: boolean;
   splashRadius: number;
-  slowRatio: number;
-  slowDuration: number;
-  poisonDamage?: number;
-  poisonDuration?: number;
-  stunDuration?: number;
+  critChance: number;
+  critBonus: number;
+  attackEffectsByLevel: AttackEffect[][];
   maxLevel: number;
   damageGrowth: number[];
   rangeGrowth: number[];
@@ -45,8 +55,6 @@ export interface EnemyDefinition {
   name: string;
   hp: number;
   speed: number;
-  armor: number;
-  magicResist: number;
   flying: boolean;
   lineType?: number;
   leakDamage: number;
@@ -54,6 +62,7 @@ export interface EnemyDefinition {
   scale: number;
   energy: number;
   boss?: boolean;
+  frozenTime?: number;
 }
 
 export interface HeroDefinition {
@@ -64,6 +73,11 @@ export interface HeroDefinition {
   range: number;
   attackInterval: number;
   projectileSpeed: number;
+  splashRadius: number;
+  critChance: number;
+  critBonus: number;
+  effectDamage: number;
+  attackEffects: AttackEffect[];
   asset: string;
   sourceId?: number;
 }
@@ -138,7 +152,11 @@ export class Enemy {
   slowRemaining: number = 0;
   poisonDamage: number = 0;
   poisonRemaining: number = 0;
+  poisonTriggerRemaining: number = 0;
+  poisonCritChance: number = 0;
+  poisonCritBonus: number = 0;
   stunRemaining: number = 0;
+  incDamageRate: number = 0;
   hitFlash: number = 0;
   alive: boolean = true;
 
@@ -185,11 +203,10 @@ export class Projectile {
   damage: number = 0;
   damageType: DamageType = 'physical';
   splashRadius: number = 0;
-  slowRatio: number = 1;
-  slowDuration: number = 0;
-  poisonDamage?: number;
-  poisonDuration?: number;
-  stunDuration?: number;
+  critChance: number = 0;
+  critBonus: number = 0;
+  effectDamage: number = 0;
+  attackEffects: AttackEffect[] = [];
   alive: boolean = true;
 }
 
