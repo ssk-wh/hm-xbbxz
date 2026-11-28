@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "小兵别嚣张应用模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "小兵别嚣张启动能力"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "小兵别嚣张"
+    },
+    {
+      "name": "placeholder_title",
+      "value": "小兵别嚣张"
+    },
+    {
+      "name": "placeholder_message",
+      "value": "工程骨架已就绪，此页面待替换为游戏入口。"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+# Local analysis and scratch output
+.tmp*/
+.qoder/
+
+# HarmonyOS / Hvigor
+.hvigor/
+hvigor/outputs/
+oh_modules/
+build/
+*.hap
+*.app
+
+# Local IDE and OS files
+.idea/
+.vscode/
+.local.properties
+local.properties
+.DS_Store
+*.log
+
+# Node
+node_modules/
+
+# Signing material (this skeleton intentionally builds unsigned packages)
+SigningConfig/
+*.p12
+*.cer
+*.p7b
+*.csr

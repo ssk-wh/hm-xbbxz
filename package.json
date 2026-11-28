@@ -1,0 +1,13 @@
+{
+  "name": "roosterdefense-harmony",
+  "version": "1.0.0",
+  "private": true,
+  "ohos": {
+    "org": "sskwh",
+    "buildTool": "hvigor",
+    "directoryLevel": "project"
+  },
+  "description": "小兵别嚣张 HarmonyOS NEXT native application",
+  "license": "UNLICENSED",
+  "dependencies": {}
+}

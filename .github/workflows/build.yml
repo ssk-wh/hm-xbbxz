@@ -1,0 +1,130 @@
+name: Build HarmonyOS NEXT
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harmonyos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLI_VERSION: 5.1.0.840
+  CLI_SHA256: 1dcefa4741dc289277560b2802040e0c45b433898d8db453d711d5376e0478f1
+  CLI_URL: https://repo.huaweicloud.com/harmonyos/ohpm/5.1.0/commandline-tools-linux-x64-5.1.0.840.zip
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache HarmonyOS command-line tools
+        id: toolchain-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/harmonyos-cli/command-line-tools
+          key: harmonyos-cli-${{ env.CLI_VERSION }}-linux-x64
+
+      - name: Download and verify command-line tools
+        if: steps.toolchain-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/commandline-tools-linux-x64-${CLI_VERSION}.zip"
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+            --output "$archive" "$CLI_URL"
+          echo "${CLI_SHA256}  ${archive}" | sha256sum --check -
+          mkdir -p "$HOME/.cache/harmonyos-cli"
+          unzip -q "$archive" -d "$HOME/.cache/harmonyos-cli"
+
+      - name: Configure HarmonyOS toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          cli="$HOME/.cache/harmonyos-cli/command-line-tools"
+          test -x "$cli/bin/hvigorw"
+          test -x "$cli/bin/ohpm"
+          echo "DEVECO_SDK_HOME=$cli/sdk" >> "$GITHUB_ENV"
+          echo "$cli/bin" >> "$GITHUB_PATH"
+
+      - name: Verify HarmonyOS toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          hvigorw -v
+          ohpm -v
+          test -d "$DEVECO_SDK_HOME/default/openharmony"
+
+      - name: Install project dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          ohpm install --all
+
+      - name: Install entry dependencies
+        working-directory: entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          ohpm install --all
+
+      - name: Build unsigned HAP and APP
+        shell: bash
+        run: |
+          set -euo pipefail
+          hvigorw clean --no-daemon
+          hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+          hvigorw assembleApp --mode project -p product=default -p buildMode=debug --no-daemon
+
+      - name: Collect artifacts and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf artifacts
+          mkdir -p artifacts/hap artifacts/app
+          mapfile -d '' hap_files < <(find entry/build -type f -name '*.hap' -print0)
+          mapfile -d '' app_files < <(find build/outputs/default -type f -name '*.app' -print0)
+          if (( ${#hap_files[@]} == 0 )); then
+            echo 'No HAP artifact was produced.' >&2
+            exit 1
+          fi
+          if (( ${#app_files[@]} == 0 )); then
+            echo 'No APP artifact was produced.' >&2
+            exit 1
+          fi
+          cp "${hap_files[@]}" artifacts/hap/
+          cp "${app_files[@]}" artifacts/app/
+          (cd artifacts/hap && sha256sum ./*.hap > SHA256SUMS)
+          (cd artifacts/app && sha256sum ./*.app > SHA256SUMS)
+
+      - name: Upload HAP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: harmonyos-hap-debug
+          path: artifacts/hap/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload APP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: harmonyos-app-debug
+          path: artifacts/app/
+          if-no-files-found: error
+          retention-days: 14
