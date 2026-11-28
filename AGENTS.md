@@ -32,6 +32,10 @@ git diff --check
 
 - 推送到 `main` 触发 `.github/workflows/build.yml`。使用提交的完整 SHA 查询 run，不猜短 SHA。
 - CI 固定 HarmonyOS CLI `5.1.0.840`、JDK 17，生成未签名 HAP/APP 和构建日志。
+- Windows 本地工具放在仓库外 `..\tools`：JDK 17、HarmonyOS CLI `5.1.0.849` Windows；CI 仍用 Linux `5.1.0.840`。840 的 Windows 官方直链返回 404，849 使用镜像包并通过 SHA256 校验。
+- `build-local.ps1` 将 CLI 自带 `tool\node` 放到 `PATH` 首位并设置 `DEVECO_NODE_HOME`，避免 Hvigor 调用含空格的系统 `npm.cmd`。
+- 在仓库根目录运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\build-local.ps1`，脚本安装根模块与 `entry` 依赖后执行与 CI 相同的 `clean`、`assembleHap`、`assembleApp` debug 命令；日志写入 `..\preview\local-build\logs`。可用 `-Task clean|hap|app` 只执行指定构建步骤。
+- 现有 WSL Ubuntu 因 `HCS_E_HYPERVISOR_NOT_INSTALLED` 无法启动；修复需要启用 Windows 虚拟化功能并重启，未经用户授权不得修改。
 - 将公开 run 元数据归档到仓库外 `D:\my_projects\xbbxz\preview\run-<id>`。
 - GitHub artifact 下载若要求登录，明确说明限制，不绕过认证。
 - 实机或模拟器视觉验证优先；无法验证时明确说明，不能把编译通过说成视觉一致。
