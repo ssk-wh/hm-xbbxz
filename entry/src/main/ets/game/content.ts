@@ -37,6 +37,25 @@ const LEVEL_HP_BASE_ATK = 30;
 const LEVEL_HP_MAX_DEC = 9000;
 const VALUE_LV_UP = 1.5;
 const TOWER_ASSET_ROOT = 'game_assets/towers';
+const TOWER_ATTACK_DELAYS: Record<number, number> = {
+  12: 0.3,
+  13: 0.6,
+  14: 0.4,
+  15: 0.3,
+  16: 0.6,
+  21: 0.2,
+  22: 0.2,
+  23: 0.2,
+  24: 0.2,
+  25: 0.2,
+  26: 0.2,
+  33: 0.1,
+  34: 0.8,
+  36: 0.8,
+};
+const TOWER_ATTACK_WARNING_IDS = new Set([32, 35, 36]);
+const TOWER_FIXED_TURRET_IDS = new Set([3, 14, 34]);
+const TOWER_SUPPRESSED_ATTACK_IDS = new Set([1, 3, 4, 6, 32, 35]);
 const ENEMY_ASSETS: Record<string, string> = {
   'enemy/tank': 'enemy_01_tank_preview.png',
   'enemy/feiting': 'enemy_02_feiting_preview.png',
@@ -138,6 +157,10 @@ function createTowerDefinitions(): TowerDefinition[] {
       projectileAsset: '',
       sourceId: card.id,
       series: card.type,
+      attackDelay: TOWER_ATTACK_DELAYS[card.id] ?? 0,
+      attackWarning: TOWER_ATTACK_WARNING_IDS.has(card.id),
+      fixedTurret: TOWER_FIXED_TURRET_IDS.has(card.id),
+      playsAttackAnimation: !TOWER_SUPPRESSED_ATTACK_IDS.has(card.id),
     };
   });
 }

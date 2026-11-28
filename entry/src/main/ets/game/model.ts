@@ -48,6 +48,10 @@ export interface TowerDefinition {
   projectileAsset: string;
   sourceId?: number;
   series?: number;
+  attackDelay?: number;
+  attackWarning?: boolean;
+  fixedTurret?: boolean;
+  playsAttackAnimation?: boolean;
 }
 
 export interface EnemyDefinition {

@@ -156,6 +156,29 @@ test('uses recovered attack cadence ranges and hero delays', () => {
   assert.ok(Math.abs(heroDefinitions[0].range - originalHeroes[0].range * 0.1 * 225 / 56) < 0.000001);
 });
 
+test('preserves original tower warning delay and aiming semantics', () => {
+  const tower = (id: number) => towerDefinitions.find((item) => item.sourceId === id)!;
+  assert.deepEqual(
+    towerDefinitions.filter((item) => item.attackWarning).map((item) => item.sourceId),
+    [32, 35, 36],
+  );
+  assert.deepEqual(
+    towerDefinitions.filter((item) => item.fixedTurret).map((item) => item.sourceId),
+    [3, 14, 34],
+  );
+  assert.deepEqual(
+    towerDefinitions.filter((item) => !item.playsAttackAnimation).map((item) => item.sourceId),
+    [1, 3, 4, 6, 32, 35],
+  );
+  assert.equal(tower(12).attackDelay, 0.3);
+  assert.equal(tower(16).attackDelay, 0.6);
+  assert.equal(tower(21).attackDelay, 0.2);
+  assert.equal(tower(33).attackDelay, 0.1);
+  assert.equal(tower(34).attackDelay, 0.8);
+  assert.equal(tower(36).attackDelay, 0.8);
+  assert.equal(tower(2).attackDelay, 0);
+});
+
 test('uses original critical splash and attack effect tables', () => {
   const projectionScale = 225 / 56;
   const tower = (id: number) => towerDefinitions.find((item) => item.sourceId === id)!;
