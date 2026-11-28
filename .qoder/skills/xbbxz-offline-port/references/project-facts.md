@@ -33,12 +33,13 @@
 - 普通敌人没有原表护甲/魔抗字段，不使用虚构减伤；Boss 按 `enemy.type === 1`。
 - 范围技能以首个敌人为中心，按最大生命值和 Boss 比例结算。
 - 连续出兵字符：`a/b/c/d` 对应 `monsterIds[0..3]`，`s` 对应 `bossId`；首只时间为 0，普通怪间隔为 `(6 + 前半径 + 当前半径) / 前速度`，`s` 不更新前半径和速度。
+- 敌人血量没有按 ID 的基础值。设建造等级 `x=cons_lv`，`cons=x>528?x:(443-x)/443`，`m=(cons-1+LvAdjust/100)%1.5`，`N=#Enemys`，`A=AtkCount×DifficultyAdjust`，则 `H=30×m×(A/N)×Adjust×StarAdjust×BuffAdjust×ChipAdjust`（后四项 Adjust 均除以 100）；Boss 关使用 `BHP` 科技键，普通关使用 `HP`。
+- HP 科技减伤 `dec` 上限为 9000：先 `floor((1-dec×0.0001)×H)`，再乘 `propEnemy.HPAdjust/100`；最终值不取整、不钳制。当前离线新档按 `cons_lv=1`、无 HP 科技生成逐敌人关卡血量。
 - 新存档初始金币 25；炮塔部署、升级、合并不扣金币，出售为 `ceil(Cost / 2)`；击杀奖励受 `Gain` 影响。
 
 ## 尚未完成
 
 - 12 张地图的精确背景 PNG、英雄头像/立绘。
-- 完整敌人 HP 拼接与 `VALUE_LV_UP`。
 - `DMG`、英雄持续伤害、暴击和 `DRGE` 溅射。
 - 1800 关平衡模拟与鸿蒙实机视觉验证。
 

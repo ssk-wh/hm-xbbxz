@@ -102,7 +102,7 @@ export interface LevelDefinition {
   chapter?: number;
   originalLevelId?: number;
   bossLevel?: boolean;
-  enemyHpScale?: number;
+  enemyHp?: Record<string, number>;
 }
 
 export type SkillKind = 'damage' | 'stun' | 'haste';

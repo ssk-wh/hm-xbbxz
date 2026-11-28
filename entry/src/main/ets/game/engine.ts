@@ -475,8 +475,7 @@ export class GameEngine {
         }
         const route = this.routes[routeIndex];
         const enemy = new Enemy(this.nextEnemyId++, definition, route.start);
-        const hpScale = this.level.enemyHpScale ?? 1;
-        enemy.hp = Math.max(1, Math.round(enemy.hp * hpScale));
+        enemy.hp = this.level.enemyHp?.[definition.id] ?? definition.hp;
         enemy.maxHp = enemy.hp;
         enemy.routeIndex = routeIndex;
         enemy.pathLength = route.length;

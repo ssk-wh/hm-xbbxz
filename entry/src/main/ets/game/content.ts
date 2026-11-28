@@ -28,6 +28,9 @@ const MAP_PROJECTION_SCALE = 225 / 56;
 const ATTACK_RANGE_SCALE = MAP_PROJECTION_SCALE * 0.1;
 const ENEMY_SPEED_SCALE = 6;
 const ENEMY_INTERVAL_DIST = 6;
+const LEVEL_HP_BASE_ATK = 30;
+const LEVEL_HP_MAX_DEC = 9000;
+const VALUE_LV_UP = 1.5;
 const TOWER_ASSET_ROOT = 'game_assets/towers';
 const ENEMY_ASSETS: Record<string, string> = {
   'enemy/tank': 'enemy_01_tank_preview.png',
@@ -51,22 +54,35 @@ const SKILL_ASSETS: Record<number, string> = {
   400: 'game_assets/skills/skill_watergun_icon.png',
 };
 
-const BASE_ENEMY_HP: Record<number, number> = {
-  1: 220,
-  2: 180,
-  3: 55,
-  4: 160,
-  5: 70,
-  6: 85,
-  7: 240,
-  8: 260,
-  9: 190,
-  10: 75,
-  11: 280,
-  12: 210,
-  13: 320,
-  14: 420,
-};
+function luaModulo(value: number, divisor: number): number {
+  return ((value % divisor) + divisor) % divisor;
+}
+
+export function calculateOriginalEnemyHp(
+  source: OriginalLevel,
+  enemy: OriginalEnemy,
+  constructorLevel: number = 1,
+  normalHpDec: number = 0,
+  bossHpDec: number = 0,
+): number {
+  const constructorFactor = constructorLevel > 528
+    ? constructorLevel
+    : (443 - constructorLevel) / 443;
+  const levelProgress = luaModulo(
+    constructorFactor - 1 + source.lvAdjust / 100,
+    VALUE_LV_UP,
+  );
+  const attackCount = source.atkCount * source.difficultyAdjust;
+  const hpRate = attackCount / source.sequence.length *
+    (source.adjust / 100) *
+    (source.starAdjust / 100) *
+    (source.buffAdjust / 100) *
+    (source.chipAdjust / 100);
+  const baseHp = LEVEL_HP_BASE_ATK * levelProgress * hpRate;
+  const hpDec = Math.min(source.type === 1 ? bossHpDec : normalHpDec, LEVEL_HP_MAX_DEC);
+  const levelHp = Math.floor((1 - hpDec * 0.0001) * baseHp);
+  return levelHp * enemy.hpAdjust / 100;
+}
 
 function createTowerDefinitions(): TowerDefinition[] {
   return originalTowerCards.map((card, index) => {
@@ -119,7 +135,7 @@ function createEnemyDefinitions(): EnemyDefinition[] {
     return {
       id: `enemy_${enemy.id}`,
       name: enemy.name,
-      hp: Math.round((BASE_ENEMY_HP[enemy.id] ?? 100) * enemy.hpAdjust / 100),
+      hp: 0,
       speed: enemy.speed * ENEMY_SPEED_SCALE,
       armor: 0,
       magicResist: 0,
@@ -612,14 +628,28 @@ function createSpawnGroups(source: OriginalLevel): SpawnGroup[] {
   return groups;
 }
 
+function createEnemyHpTable(source: OriginalLevel): Record<string, number> {
+  const table: Record<string, number> = {};
+  const enemyIds = source.monsterIds.slice();
+  if (source.bossId > 0) {
+    enemyIds.push(source.bossId);
+  }
+  for (const enemyId of enemyIds) {
+    const enemy = originalEnemies.find((item) => item.id === enemyId);
+    const definitionId = `enemy_${enemyId}`;
+    if (enemy && table[definitionId] === undefined) {
+      table[definitionId] = calculateOriginalEnemyHp(source, enemy);
+    }
+  }
+  return table;
+}
+
 function createLevelDefinitions(): LevelDefinition[] {
   return originalLevels.map((source) => {
     const layout = CHAPTER_LAYOUTS[source.chapter - 1];
     const bossLevel = source.type === 1 || source.bossId > 0;
-    const enemySourceId = bossLevel ? source.bossId : source.monsterId;
-    const enemy = originalEnemies.find((item) => item.id === enemySourceId);
-    const hpScale = (enemy?.hpAdjust ?? 100) / 100 * source.lvAdjust / 100;
     const groups = createSpawnGroups(source);
+    const enemyHp = createEnemyHpTable(source);
     const waves = groups.length > 0
       ? [{
         id: '1',
@@ -648,7 +678,7 @@ function createLevelDefinitions(): LevelDefinition[] {
       chapter: source.chapter,
       originalLevelId: source.id,
       bossLevel,
-      enemyHpScale: hpScale,
+      enemyHp,
     };
     return definition;
   });

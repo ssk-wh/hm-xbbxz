@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
-import { chapters, enemyDefinitions, heroDefinitions, levels, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
+import {
+  calculateOriginalEnemyHp,
+  chapters,
+  enemyDefinitions,
+  heroDefinitions,
+  levels,
+  skills,
+  towerDefinitions,
+} from '../entry/src/main/ets/game/content';
 import { originalEnemies, originalHeroes, originalLevels, originalTowerAttributes } from '../entry/src/main/ets/game/originalData';
 import { GameEngine } from '../entry/src/main/ets/game/engine';
 import { LevelDefinition } from '../entry/src/main/ets/game/model';
@@ -83,6 +91,45 @@ test('keeps original land air and branch identities in mixed sequences', () => {
   assert.equal(branchGroups[0].enemyId, 'enemy_5');
   assert.equal(branchGroups[1].enemyId, 'enemy_23');
   assert.equal(enemyDefinitions.find((enemy) => enemy.id === 'enemy_23')?.lineType, 2);
+});
+
+test('uses the original level HP formula without a second HPAdjust multiplication', () => {
+  const soldier = originalEnemies.find((enemy) => enemy.id === 3)!;
+  const firstBoss = originalEnemies.find((enemy) => enemy.id === 1)!;
+  const secondBoss = originalEnemies.find((enemy) => enemy.id === 2)!;
+  assert.equal(calculateOriginalEnemyHp(originalLevels[0], soldier), 24);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[1], soldier), 9);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[4], firstBoss), 436);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[19], secondBoss), 629.4);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[49], secondBoss), 3726);
+  assert.equal(levels[0].enemyHp?.['enemy_3'], 24);
+  assert.equal(levels[19].enemyHp?.['enemy_2'], 629.4);
+  for (const level of levels) {
+    for (const group of level.waves[0]?.groups ?? []) {
+      assert.notEqual(level.enemyHp?.[group.enemyId], undefined, `level ${level.originalLevelId}`);
+    }
+  }
+});
+
+test('applies constructor progression and capped HP tech reduction before enemy adjustment', () => {
+  const soldier = originalEnemies.find((enemy) => enemy.id === 3)!;
+  const secondBoss = originalEnemies.find((enemy) => enemy.id === 2)!;
+  assert.equal(calculateOriginalEnemyHp(originalLevels[0], soldier, 100), 21);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[0], soldier, 528), 5);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[0], soldier, 529), 0);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[0], soldier, 1, 5000), 12);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[19], secondBoss, 1, 0, 1234), 552);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[19], secondBoss, 1, 0, 9000), 62.4);
+  assert.equal(calculateOriginalEnemyHp(originalLevels[19], secondBoss, 1, 0, 12000), 62.4);
+});
+
+test('spawns enemies with exact fractional HP from their level table', () => {
+  const engine = new GameEngine(levels[19], [], enemyDefinitions, []);
+  engine.startWave();
+  engine.update(0.05);
+  assert.equal(engine.enemies.length, 1);
+  assert.equal(engine.enemies[0].hp, 629.4);
+  assert.equal(engine.enemies[0].maxHp, 629.4);
 });
 
 test('uses the recovered starting coins level rewards and full skill energy', () => {
