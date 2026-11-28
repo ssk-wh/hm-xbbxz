@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GameEngine } from '../entry/src/main/ets/game/engine';
+import { BattleEvent, EnemyDefinition, LevelDefinition, TowerDefinition } from '../entry/src/main/ets/game/model';
 import { enemy, level, strike, tower } from './fixtures';
 
 function createEngine(): GameEngine {
@@ -53,9 +54,15 @@ test('pauses simulation and supports double speed', () => {
 });
 
 test('leaking enemies costs lives and can cause defeat', () => {
-  const engine = createEngine();
-  engine.level.startLives = 1;
-  engine.lives = 1;
+  const singleEnemyLevel: LevelDefinition = {
+    ...level,
+    startLives: 1,
+    waves: [{
+      ...level.waves[0],
+      groups: [{ enemyId: 'grunt', count: 1, startTime: 0, interval: 1 }],
+    }],
+  };
+  const engine = new GameEngine(singleEnemyLevel, [tower], [enemy], []);
   engine.startWave();
   advance(engine, 12);
   assert.equal(engine.phase, 'defeat');
@@ -71,4 +78,83 @@ test('active skill damages all enemies and starts cooldown', () => {
   assert.equal(engine.enemies.length, 0);
   assert.equal(engine.castSkill('strike'), false);
   assert.equal(engine.phase, 'victory');
+});
+
+test('physical armor reduces damage according to the armor formula', () => {
+  const armored: EnemyDefinition = { ...enemy, armor: 100 };
+  const singleEnemyLevel: LevelDefinition = {
+    ...level,
+    waves: [{
+      ...level.waves[0],
+      groups: [{ enemyId: 'grunt', count: 1, startTime: 0, interval: 1 }],
+    }],
+  };
+  const events: BattleEvent[] = [];
+  const engine = new GameEngine(singleEnemyLevel, [tower], [armored], [], (event) => events.push(event));
+  engine.selectBuild('archer');
+  engine.tapSlot('a');
+  engine.startWave();
+  advance(engine, 12);
+  assert.equal(engine.phase, 'victory');
+  assert.equal(events.filter((event) => event.kind === 'hit').length, 5);
+});
+
+test('ground towers cannot target flying enemies', () => {
+  const flying: EnemyDefinition = { ...enemy, flying: true };
+  const singleEnemyLevel: LevelDefinition = {
+    ...level,
+    waves: [{
+      ...level.waves[0],
+      groups: [{ enemyId: 'grunt', count: 1, startTime: 0, interval: 1 }],
+    }],
+  };
+  const engine = new GameEngine(singleEnemyLevel, [tower], [flying], []);
+  engine.lives = 1;
+  engine.selectBuild('archer');
+  engine.tapSlot('a');
+  engine.startWave();
+  advance(engine, 12);
+  assert.equal(engine.phase, 'defeat');
+  assert.equal(engine.gold, 50);
+});
+
+test('splash damage can defeat a clustered group with one impact', () => {
+  const splashTower: TowerDefinition = { ...tower, damage: 50, splashRadius: 80 };
+  const clusteredLevel: LevelDefinition = {
+    ...level,
+    waves: [{
+      ...level.waves[0],
+      groups: [{ enemyId: 'grunt', count: 2, startTime: 0, interval: 0.1 }],
+    }],
+  };
+  const events: BattleEvent[] = [];
+  const engine = new GameEngine(clusteredLevel, [splashTower], [enemy], [], (event) => events.push(event));
+  engine.selectBuild('archer');
+  engine.tapSlot('a');
+  engine.startWave();
+  advance(engine, 12);
+  assert.equal(engine.phase, 'victory');
+  assert.equal(events.filter((event) => event.kind === 'shoot').length, 1);
+});
+
+test('multiple waves return to preparation before the final victory', () => {
+  const twoWaveLevel: LevelDefinition = {
+    ...level,
+    waves: [
+      { ...level.waves[0], id: '1' },
+      { ...level.waves[0], id: '2', name: '第二波' },
+    ],
+  };
+  const engine = new GameEngine(twoWaveLevel, [tower], [enemy], []);
+  engine.selectBuild('archer');
+  engine.tapSlot('a');
+  engine.startWave();
+  advance(engine, 12);
+  assert.equal(engine.phase, 'preparation');
+  assert.equal(engine.currentWaveNumber, 2);
+  assert.equal(engine.gold, 90);
+  assert.equal(engine.startWave(), true);
+  advance(engine, 12);
+  assert.equal(engine.phase, 'victory');
+  assert.equal(engine.gold, 130);
 });

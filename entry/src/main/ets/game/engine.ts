@@ -102,6 +102,9 @@ export class GameEngine {
   }
 
   get currentWaveNumber(): number {
+    if (this.phase === 'preparation') {
+      return Math.min(this.waveIndex + 2, this.level.waves.length);
+    }
     return this.waveIndex + 1;
   }
 
