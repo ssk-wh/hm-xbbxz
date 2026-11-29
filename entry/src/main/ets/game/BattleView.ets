@@ -30,7 +30,7 @@ import {
   sampleBossWarning,
   sampleEnemyHint,
 } from './battleTimelines';
-import { UI_HEIGHT, UI_ROOT, UI_WIDTH, uiScale } from '../ui/uiLayout';
+import { UI_HEIGHT, UI_ROOT, UI_WIDTH } from '../ui/uiLayout';
 
 const SOUND_FILES: Map<string, string> = new Map([
   ['build', 'game_assets/audio/ui/tower_buy.wav'],
@@ -75,12 +75,12 @@ export interface TopLevelNode {
   unlocked: boolean;
 }
 
-/** 顶栏关卡圆点间距（设计稿像素）。原版截图可见 13/14/当前/16/17 共 5 个节点。 */
-const TOP_LEVEL_SPACING = 96;
-/** 顶栏当前关节点中心 x（对齐原版 `Level/Node/current` 的 282+50）。 */
-const TOP_LEVEL_CENTER_X = 332;
-/** 节点容器高 96，令其中心 y=238，与 `level_bg.png` 暗槽中心（局部 y=40 + 底板 top 198）重合。 */
-const TOP_LEVEL_NODE_TOP = 190;
+/** 顶栏关卡圆点间距（设计稿像素）。原版 0.12.30 实测：节点中心 180/280/380/480/580。 */
+const TOP_LEVEL_SPACING = 100;
+/** 顶栏当前关节点中心 x（0.12.30 截图实测，当前关固定在中槽 380）。 */
+const TOP_LEVEL_CENTER_X = 380;
+/** 节点容器高 96，令其中心 y=107.5，与 `level_bg.png` 凹槽中心（底板 top 76.5 + 31）重合。 */
+const TOP_LEVEL_NODE_TOP = 59.5;
 /** 节点容器宽度，定位时按中心锚点回退半个宽度。 */
 const TOP_LEVEL_NODE_WIDTH = 120;
 
@@ -294,6 +294,7 @@ export struct BattleView {
   @State bossBannerAnim: BossBannerAnimation = { alpha: 0, scale: 0.8 };
   @State tip: string = '';
   @State uiFactor: number = 1;
+  @State designHeight: number = UI_HEIGHT;
   @State left: number = 0;
   @State top: number = 0;
 
@@ -471,13 +472,13 @@ export struct BattleView {
               .borderRadius(10 * this.uiFactor)
           }
           .width(UI_WIDTH * this.uiFactor)
-          .height(UI_HEIGHT * this.uiFactor)
+          .height(this.designHeight * this.uiFactor)
           .alignContent(Alignment.Center)
           .hitTestBehavior(HitTestMode.None)
         }
       }
       .width(UI_WIDTH * this.uiFactor)
-      .height(UI_HEIGHT * this.uiFactor)
+      .height(this.designHeight * this.uiFactor)
       .position({ x: this.left, y: this.top })
       .hitTestBehavior(HitTestMode.Transparent)
     }
@@ -506,20 +507,21 @@ export struct BattleView {
   @Builder
   private buildTopBar() {
     Stack() {
-      // 章节进度条底板
+      // 章节进度条底板（0.12.30 实测 top 76.5，凹槽中心 107.5）
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_bg.png`))
         .width(551 * this.uiFactor)
         .height(96 * this.uiFactor)
-        .position({ x: 56.5 * this.uiFactor, y: 198 * this.uiFactor })
+        .position({ x: 56.5 * this.uiFactor, y: 76.5 * this.uiFactor })
 
-      // 关卡圆点链：当前关 ±2 关（原版截图共 5 个），Boss 关用 Boss 图标，已通关用 level_bg_passed
+      // 凹槽里的黄色进度：固定从中槽左侧填到当前关节点
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_bg_passed.png`))
+        .width(210 * this.uiFactor)
+        .height(20 * this.uiFactor)
+        .position({ x: 161.8 * this.uiFactor, y: 98.5 * this.uiFactor })
+
+      // 关卡圆点链：当前关 ±2 关（原版截图共 5 个），Boss 关用 Boss 图标
       ForEach(this.topLevelNodes(), (node: TopLevelNode, index: number) => {
         Stack() {
-          if (node.passed) {
-            Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_bg_passed.png`))
-              .width(37 * this.uiFactor)
-              .height(22 * this.uiFactor)
-          }
           Image($rawfile(`${UI_ROOT}/ui/window/entrance/${node.art}`))
             .width(node.artWidth * this.uiFactor)
             .height(node.artHeight * this.uiFactor)
@@ -531,10 +533,10 @@ export struct BattleView {
           }
           if (node.showNumber) {
             Text(`${node.levelNumber}`)
-              .fontSize(26 * this.uiFactor)
+              .fontSize((node.current ? 46 : 40) * this.uiFactor)
               .fontWeight(FontWeight.Bold)
-              .fontColor(node.current ? '#ffffff' : '#f4e7b0')
-              .textShadow({ radius: 2 * this.uiFactor, color: '#3b2a10', offsetX: 0, offsetY: 1 * this.uiFactor })
+              .fontColor('#ffffff')
+              .textShadow({ radius: 3 * this.uiFactor, color: '#3b2a10', offsetX: 0, offsetY: 2 * this.uiFactor })
           }
         }
         .width(TOP_LEVEL_NODE_WIDTH * this.uiFactor)
@@ -546,35 +548,67 @@ export struct BattleView {
         .onClick(() => this.onTopLevelTap(node))
       }, (node: TopLevelNode) => `top_level_${node.levelNumber}`)
 
-      // 世界按钮
-      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_world.png`))
-        .width(136 * this.uiFactor)
-        .height(130 * this.uiFactor)
-        .position({ x: 4.5 * this.uiFactor, y: 81 * this.uiFactor })
-        .onClick(() => router.back())
-
-      // 英雄头像
-      Image($rawfile(this.hero.asset))
-        .width(97 * this.uiFactor)
-        .height(108 * this.uiFactor)
-        .position({ x: 140.5 * this.uiFactor, y: 149.4 * this.uiFactor })
-        .objectFit(ImageFit.Contain)
-
-      // 破甲进度条
-      Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/entrance/auto_bar.png`))
-          .width(460 * this.uiFactor)
-          .height(41 * this.uiFactor)
-        Image($rawfile(`${UI_ROOT}/ui/window/entrance/auto_bg.png`))
-          .width(460 * this.uiFactor)
-          .height(41 * this.uiFactor)
+      // 下一关是 Boss 时，中槽下方显示挑战 BOSS（原版战斗中同样常驻）
+      if (this.showFightBossButton()) {
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_fight_boss.png`))
+          .width(224 * this.uiFactor)
+          .height(80 * this.uiFactor)
+          .position({ x: 374 * this.uiFactor, y: 159 * this.uiFactor })
+          .onClick(() => this.showTip('战斗中无法切换关卡'))
       }
-      .width(460 * this.uiFactor)
-      .height(41 * this.uiFactor)
-      .position({ x: 147.9 * this.uiFactor, y: 183.4 * this.uiFactor })
-      .hitTestBehavior(HitTestMode.None)
 
-      // 技能按钮
+      // 世界 + 雷达 + 文字 + 机械臂
+      Stack() {
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_world.png`))
+          .width(136 * this.uiFactor)
+          .height(130 * this.uiFactor)
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_world_radar.png`))
+          .width(113 * this.uiFactor)
+          .height(113 * this.uiFactor)
+          .position({ x: 5.5 * this.uiFactor, y: 10.5 * this.uiFactor })
+      }
+      .width(136 * this.uiFactor)
+      .height(130 * this.uiFactor)
+      .position({ x: 9 * this.uiFactor, y: 64.5 * this.uiFactor })
+      .onClick(() => router.back())
+
+      Text('世界')
+        .width(64 * this.uiFactor)
+        .height(48.6 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(40 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#ffffff')
+        .textShadow({ radius: 4 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
+        .position({ x: 43 * this.uiFactor, y: 140 * this.uiFactor })
+        .hitTestBehavior(HitTestMode.None)
+
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_tech_arm.png`))
+        .width(67 * this.uiFactor)
+        .height(124 * this.uiFactor)
+        .position({ x: 12.3 * this.uiFactor, y: 152.1 * this.uiFactor })
+        .hitTestBehavior(HitTestMode.None)
+
+      Stack() {
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_tech.png`))
+          .width(99 * this.uiFactor)
+          .height(99 * this.uiFactor)
+        Text('科技')
+          .width(64 * this.uiFactor)
+          .height(47.7 * this.uiFactor)
+          .textAlign(TextAlign.Center)
+          .fontSize(38 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#ffffff')
+          .textShadow({ radius: 4 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
+          .position({ x: 10.9 * this.uiFactor, y: 47.6 * this.uiFactor })
+      }
+      .width(99 * this.uiFactor)
+      .height(99 * this.uiFactor)
+      .position({ x: 12.5 * this.uiFactor, y: 229.4 * this.uiFactor })
+      .onClick(() => this.showTip('科技树将在后续版本接入'))
+
+      // 技能按钮（未解锁时下方显示「61关解锁」）
       Stack() {
         Image($rawfile(`${UI_ROOT}/ui/window/skill/skill_button_bg_new.png`))
           .width(109 * this.uiFactor)
@@ -585,6 +619,15 @@ export struct BattleView {
           .width(78 * this.uiFactor)
           .height(78 * this.uiFactor)
           .objectFit(ImageFit.Contain)
+        Text('61关解锁')
+          .width(109 * this.uiFactor)
+          .height(40 * this.uiFactor)
+          .textAlign(TextAlign.Center)
+          .fontSize(26 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#6be22f')
+          .textShadow({ radius: 3 * this.uiFactor, color: '#173048', offsetX: 0, offsetY: 2 * this.uiFactor })
+          .position({ x: 0, y: 119 * this.uiFactor })
       }
       .width(109 * this.uiFactor)
       .height(114 * this.uiFactor)
@@ -592,11 +635,24 @@ export struct BattleView {
       .onClick(() => this.castFirstSkill())
 
       // 更多按钮
-      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_more.png`))
-        .width(94 * this.uiFactor)
-        .height(88 * this.uiFactor)
-        .position({ x: 588 * this.uiFactor, y: 139 * this.uiFactor })
-        .onClick(() => this.togglePause())
+      Stack() {
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_more.png`))
+          .width(94 * this.uiFactor)
+          .height(89 * this.uiFactor)
+        Text('更多')
+          .width(94 * this.uiFactor)
+          .height(40 * this.uiFactor)
+          .textAlign(TextAlign.Center)
+          .fontSize(36 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#ffffff')
+          .textShadow({ radius: 4 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
+          .position({ x: 0, y: 88 * this.uiFactor })
+      }
+      .width(94 * this.uiFactor)
+      .height(89 * this.uiFactor)
+      .position({ x: 638 * this.uiFactor, y: 60 * this.uiFactor })
+      .onClick(() => this.togglePause())
     }
     .width(UI_WIDTH * this.uiFactor)
     .height(300 * this.uiFactor)
@@ -629,15 +685,13 @@ export struct BattleView {
       nodes.push({
         levelNumber: level,
         centerX: firstCenter + (level - start) * spacing,
-        art: passed
-          ? 'level_bg_passed.png'
-          : isEndBoss
-            ? 'level_end_boss.png'
-            : isBoss
-              ? 'level_normal_boss.png'
-              : 'level.png',
-        artWidth: passed ? 37 : isEndBoss ? 89 : isBoss ? 112 : 65,
-        artHeight: passed ? 22 : isEndBoss ? 84.5 : isBoss ? 110 : 66,
+        art: isEndBoss
+          ? 'level_end_boss.png'
+          : isBoss
+            ? 'level_normal_boss.png'
+            : 'level.png',
+        artWidth: isEndBoss ? 89 : isBoss ? 85 : 65,
+        artHeight: isEndBoss ? 84.5 : isBoss ? 84 : 66,
         current: level === current,
         passed: passed,
         isBoss: isBoss,
@@ -653,6 +707,13 @@ export struct BattleView {
     const chapter = this.level.chapter ?? 1;
     const summary = chapters.find((item) => item.id === chapter);
     return summary ? summary.endLevel : this.level.originalLevelId ?? 1;
+  }
+
+  /** 下一关是 Boss 时顶栏显示「挑战BOSS」。 */
+  private showFightBossButton(): boolean {
+    const current = this.level.originalLevelId ?? 1;
+    const next = levels.find((item: LevelDefinition) => (item.originalLevelId ?? 0) === current + 1);
+    return next !== undefined && next.bossLevel === true;
   }
 
   private onTopLevelTap(node: TopLevelNode): void {
@@ -694,27 +755,27 @@ export struct BattleView {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/bottom_menu_bg.png`))
         .width(703 * this.uiFactor)
         .height(139 * this.uiFactor)
-        .position({ x: 25.5 * this.uiFactor, y: 1185 * this.uiFactor })
+        .position({ x: 25.5 * this.uiFactor, y: (1185 + this.bottomOffset()) * this.uiFactor })
 
       // 炮塔（建造）
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_upgrade.png`))
         .width(126 * this.uiFactor)
         .height(136 * this.uiFactor)
-        .position({ x: 12 * this.uiFactor, y: 1161.5 * this.uiFactor })
+        .position({ x: 12 * this.uiFactor, y: (1161.5 + this.bottomOffset()) * this.uiFactor })
         .onClick(() => this.toggleTowerBook())
 
       // 狂暴
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_furry.png`))
         .width(154 * this.uiFactor)
         .height(101 * this.uiFactor)
-        .position({ x: 134 * this.uiFactor, y: 1218 * this.uiFactor })
+        .position({ x: 134 * this.uiFactor, y: (1218 + this.bottomOffset()) * this.uiFactor })
         .onClick(() => this.castFury())
 
       // 中央建造按钮 + 等级 + 金币
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_construct.png`))
         .width(248 * this.uiFactor)
         .height(87 * this.uiFactor)
-        .position({ x: 251 * this.uiFactor, y: 1211 * this.uiFactor })
+        .position({ x: 251 * this.uiFactor, y: (1211 + this.bottomOffset()) * this.uiFactor })
         .onClick(() => this.toggleBuildTray())
 
       Stack() {
@@ -722,48 +783,58 @@ export struct BattleView {
           .width(244 * this.uiFactor)
           .height(59 * this.uiFactor)
         Image($rawfile(`${UI_ROOT}/ui/window/entrance/icon_coin.png`))
-          .width(38 * this.uiFactor)
-          .height(38 * this.uiFactor)
-          .position({ x: 24 * this.uiFactor, y: 10 * this.uiFactor })
+          .width(45 * this.uiFactor)
+          .height(45 * this.uiFactor)
+          .position({ x: 29.5 * this.uiFactor, y: 4 * this.uiFactor })
         Text(`${this.gold}`)
-          .fontSize(27 * this.uiFactor)
+          .width(115 * this.uiFactor)
+          .height(30 * this.uiFactor)
+          .textAlign(TextAlign.Center)
+          .fontSize(28 * this.uiFactor)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#ffffff')
-          .position({ x: 68 * this.uiFactor, y: 12 * this.uiFactor })
+          .fontColor('#fff6cf')
+          .position({ x: 64.5 * this.uiFactor, y: 8.5 * this.uiFactor })
           .textShadow({ radius: 2 * this.uiFactor, color: '#5a3a00', offsetX: 0, offsetY: 1 * this.uiFactor })
       }
       .width(244 * this.uiFactor)
       .height(59 * this.uiFactor)
-      .position({ x: 253 * this.uiFactor, y: 1147 * this.uiFactor })
+      .position({ x: 253 * this.uiFactor, y: (1147 + this.bottomOffset()) * this.uiFactor })
       .hitTestBehavior(HitTestMode.None)
 
       // 收益×2（原版 Turbo 位置，贴图是紫色金币而非倍速标识）
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_turbo.png`))
         .width(153 * this.uiFactor)
         .height(101 * this.uiFactor)
-        .position({ x: 462.5 * this.uiFactor, y: 1218 * this.uiFactor })
+        .position({ x: 462.5 * this.uiFactor, y: (1218 + this.bottomOffset()) * this.uiFactor })
         .onClick(() => this.toggleSpeed())
 
       // 商店
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop.png`))
-        .width(126 * this.uiFactor)
-        .height(136 * this.uiFactor)
-        .position({ x: 612 * this.uiFactor, y: 1161.5 * this.uiFactor })
+        .width(132 * this.uiFactor)
+        .height(146 * this.uiFactor)
+        .position({ x: 609 * this.uiFactor, y: (1156.5 + this.bottomOffset()) * this.uiFactor })
         .onClick(() => this.showTip('商店功能尚未开放'))
 
+      // 构造按钮内的等级与花费
+      this.buildBottomLabel('LV.1', 315, 1213.5 + this.bottomOffset(), 120, 34, '#ffffff')
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/icon_coin.png`))
+        .width(45 * this.uiFactor)
+        .height(45 * this.uiFactor)
+        .position({ x: 327.5 * this.uiFactor, y: (1247.6 + this.bottomOffset()) * this.uiFactor })
+        .hitTestBehavior(HitTestMode.None)
+      this.buildBottomLabel('5', 362.1, 1242.2 + this.bottomOffset(), 65, 40, '#ffffff')
+
       // 原版底栏贴图只有图标，文字标签与道具倒计时由 prefab 的 Text 节点单独绘制。
-      // 坐标按 480×853 实机截图量得后折算到 750×1334（buildBottomLabel 用绝对坐标）。
-      this.buildBottomLabel('炮塔', 12, 1260, 126, 22, '#e6e9ec')
-      this.buildBottomLabel('攻击×2', 134, 1260, 154, 22, '#f0d8c0')
-      this.buildBottomLabel('收益×2', 462.5, 1260, 153, 22, '#f0d8c0')
-      this.buildBottomLabel('商店', 612, 1260, 126, 22, '#e6e9ec')
-      this.buildBottomLabel('LV.1', 251, 1229, 248, 26, '#ffffff')
+      this.buildBottomLabel('炮塔', 12.5, 1254.5 + this.bottomOffset(), 155, 30, '#ffffff')
+      this.buildBottomLabel('攻击x2', 169, 1256.5 + this.bottomOffset(), 100, 30, '#ffffff')
+      this.buildBottomLabel('收益x2', 481, 1256.5 + this.bottomOffset(), 100, 30, '#ffffff')
+      this.buildBottomLabel('商店', 582.5, 1254.5 + this.bottomOffset(), 155, 30, '#ffffff')
       // 双侧道具计时器：原版显示剩余时长，未激活时恒为 00:00:00。
-      this.buildBottomLabel('00:00:00', 118, 1193, 140, 18, '#9fb3c0')
-      this.buildBottomLabel('00:00:00', 448, 1193, 140, 18, '#9fb3c0')
+      this.buildBottomLabel('00:00:00', 139, 1192.2 + this.bottomOffset(), 100, 24, '#ffffff')
+      this.buildBottomLabel('00:00:00', 511, 1192.5 + this.bottomOffset(), 100, 24, '#ffffff')
     }
     .width(UI_WIDTH * this.uiFactor)
-    .height(UI_HEIGHT * this.uiFactor)
+    .height(this.designHeight * this.uiFactor)
     // 内部贴图已用 750×1334 绝对坐标（1185/1218…），Stack 原点必须归零，
     // 否则会再叠加一次 1134 偏移把底栏画到屏幕外。
     .position({ x: 0, y: 0 })
@@ -949,7 +1020,7 @@ export struct BattleView {
     .padding({ left: 16 * this.uiFactor, right: 16 * this.uiFactor })
     .height(130 * this.uiFactor)
     .width(UI_WIDTH * this.uiFactor)
-    .position({ x: 0, y: UI_HEIGHT * this.uiFactor - 330 * this.uiFactor })
+    .position({ x: 0, y: this.designHeight * this.uiFactor - 330 * this.uiFactor })
   }
 
   /** 炮塔槽栏内容：已上阵炮塔按槽位顺序排列，其余是空槽。 */
@@ -1018,7 +1089,7 @@ export struct BattleView {
     }
     .width(UI_WIDTH * this.uiFactor)
     .height(132 * this.uiFactor)
-    .position({ x: 0, y: UI_HEIGHT * this.uiFactor - 132 * this.uiFactor })
+    .position({ x: 0, y: this.designHeight * this.uiFactor - 132 * this.uiFactor })
   }
 
   /** 原版 EnemyHint：Head 常驻右侧，新波开始时 Bar 从屏外滑入 0.6s、停 3s、再滑出。 */
@@ -1113,7 +1184,7 @@ export struct BattleView {
     if (this.bossWarningAlpha > 0) {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/boss_warning.png`))
         .width(UI_WIDTH * this.uiFactor)
-        .height(UI_HEIGHT * this.uiFactor)
+        .height(this.designHeight * this.uiFactor)
         .objectFit(ImageFit.Fill)
         .opacity(this.bossWarningAlpha)
         .hitTestBehavior(HitTestMode.None)
@@ -1218,7 +1289,7 @@ export struct BattleView {
         .padding({ top: 70 * this.uiFactor, bottom: 70 * this.uiFactor })
       }
       .width(690 * this.uiFactor)
-      .height(UI_HEIGHT * this.uiFactor)
+      .height(this.designHeight * this.uiFactor)
       .scrollBar(BarState.Off)
 
       Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_close.png`))
@@ -1228,7 +1299,7 @@ export struct BattleView {
         .onClick(() => this.toggleTowerBook())
     }
     .width(UI_WIDTH * this.uiFactor)
-    .height(UI_HEIGHT * this.uiFactor)
+    .height(this.designHeight * this.uiFactor)
   }
 
   @Builder
@@ -1443,7 +1514,7 @@ export struct BattleView {
           .opacity(this.resultAnim.alpha)
       }
       .width(UI_WIDTH * this.uiFactor)
-      .height(UI_HEIGHT * this.uiFactor)
+      .height(this.designHeight * this.uiFactor)
       .opacity(this.resultAnim.rootAlpha)
       .hitTestBehavior(HitTestMode.None)
     }
@@ -1597,10 +1668,19 @@ export struct BattleView {
   }
 
   private updateLayout(): void {
+    // 与主菜单一致：750 宽定标、画布高度随屏幕扩展，顶栏贴顶、底栏贴底。
     const info = display.getDefaultDisplaySync();
-    this.uiFactor = uiScale(info.width, info.height, info.densityPixels);
-    this.left = (info.width / info.densityPixels - UI_WIDTH * this.uiFactor) / 2;
-    this.top = (info.height / info.densityPixels - UI_HEIGHT * this.uiFactor) / 2;
+    const vpWidth = info.width / info.densityPixels;
+    const vpHeight = info.height / info.densityPixels;
+    this.uiFactor = Math.max(0.1, vpWidth / UI_WIDTH);
+    this.designHeight = Math.max(UI_HEIGHT, vpHeight / this.uiFactor);
+    this.left = 0;
+    this.top = 0;
+  }
+
+  /** 底部元素相对 1334 基准画布向下偏移量（贴底）。 */
+  private bottomOffset(): number {
+    return this.designHeight - UI_HEIGHT;
   }
 
   private onBattleTouch(event?: TouchEvent): void {

@@ -32,17 +32,20 @@ test('rebuilds the top bar from the original level progress artwork', () => {
   }
 
   const top = battleBlock('private buildTopBar()', 'private topLevelNodes()');
-  // 章节进度条底板 551×96，位置 (56.5, 198)
+  // 章节进度条底板 551×96；0.12.30 截图实测 top=76.5，凹槽中心 107.5
   assert.match(top, /level_bg\.png/);
   assert.match(top, /551 \* this[.]uiFactor/);
   assert.match(top, /56[.]5 \* this[.]uiFactor/);
+  assert.match(top, /76[.]5 \* this[.]uiFactor/);
+  assert.match(top, /161[.]8 \* this[.]uiFactor/);
   // 关卡圆点用原版四态贴图
   assert.match(top, /level_current\.png/);
   assert.match(top, /node[.]art/);
-  // 世界 / 英雄 / 技能 / 更多
+  // 世界 / 技能 / 更多（0.12.30 实测：世界 top 64.5、更多 top 60）
   assert.match(top, /button_world\.png/);
   assert.match(top, /button_more\.png/);
   assert.match(top, /skill_button_bg_new\.png/);
+  assert.match(top, /638 \* this[.]uiFactor/);
   // 常驻暂停按钮已移除（原版没有）
   assert.doesNotMatch(top, /button_menu\.png/);
   assert.doesNotMatch(top, /'暂停'/);
@@ -64,28 +67,30 @@ test('rebuilds the bottom bar from the original menu artwork', () => {
   const bottom = battleBlock('private buildBottomBar()', 'private toggleSpeed()');
   assert.match(bottom, /bottom_menu_bg[.]png/);
   assert.match(bottom, /703 \* this[.]uiFactor/);
-  // 原版 Rect：Upgrade(12) / Fury(134) / Construct(251) / Turbo(462.5) / Shop(612)
+  // 原版 Rect：Upgrade(12) / Fury(134) / Construct(251) / Turbo(462.5) / Shop/Button(609,132×146)
   assert.match(bottom, /12 \* this[.]uiFactor/);
   assert.match(bottom, /134 \* this[.]uiFactor/);
   assert.match(bottom, /251 \* this[.]uiFactor/);
   assert.match(bottom, /462[.]5 \* this[.]uiFactor/);
-  assert.match(bottom, /612 \* this[.]uiFactor/);
+  assert.match(bottom, /609 \* this[.]uiFactor/);
+  // 高屏贴底：所有底栏元素随 designHeight 下移
+  assert.match(bottom, /bottomOffset\(\)/);
   // 倍速必须挂在 Turbo 贴图上
   assert.match(bottom, /button_turbo[.]png/);
   assert.match(bottom, /toggleSpeed\(\)/);
   // 原版贴图不带文字，标签与道具倒计时由 Text 节点单独绘制。
-  for (const label of ['炮塔', '攻击×2', '收益×2', '商店', 'LV.1', '00:00:00']) {
+  for (const label of ['炮塔', '攻击x2', '收益x2', '商店', 'LV.1', '00:00:00']) {
     assert.ok(bottom.includes(`'${label}'`), `missing bottom label: ${label}`);
   }
   assert.match(bottom, /buildBottomLabel/);
   assert.doesNotMatch(bottom, /Text\(`\$\{this[.]speed\}[×x]`/);
-  // 内部贴图用 750×1334 绝对坐标，Stack 原点必须归零，否则底栏被画到屏幕外。
-  assert.match(bottom, /\.height\(UI_HEIGHT \* this[.]uiFactor\)[\s\S]*\.position\(\{ x: 0, y: 0 \}\)/);
+  // 内部贴图用绝对坐标，Stack 原点必须归零，否则底栏被画到屏幕外。
+  assert.match(bottom, /\.height\(this[.]designHeight \* this[.]uiFactor\)[\s\S]*\.position\(\{ x: 0, y: 0 \}\)/);
   assert.doesNotMatch(bottom, /y: UI_HEIGHT \* this[.]uiFactor - 200 \* this[.]uiFactor/);
-  // 标签同样用绝对坐标（原版截图量得：炮塔/攻击 1260、LV.1 1229、倒计时 1193）。
-  assert.match(bottom, /buildBottomLabel\('炮塔', 12, 1260/);
-  assert.match(bottom, /buildBottomLabel\('LV\.1', 251, 1229/);
-  assert.match(bottom, /buildBottomLabel\('00:00:00', 118, 1193/);
+  // 标签同样用绝对坐标（原版 prefab Text 节点：炮塔 1254.5、LV.1 1213.5、倒计时 1192）
+  assert.match(bottom, /buildBottomLabel\('炮塔', 12[.]5, 1254[.]5/);
+  assert.match(bottom, /buildBottomLabel\('LV[.]1', 315, 1213[.]5/);
+  assert.match(bottom, /buildBottomLabel\('00:00:00', 139, 1192[.]2/);
 });
 
 test('renders boss level nodes with the original gear icon instead of a blue ring', () => {
