@@ -317,6 +317,7 @@ export struct BattleView {
   private enemyHintDriver: number = 0;
   private bossWarningStart: number = 0;
   private bossWarningDriver: number = 0;
+  private tipTimer: number = 0;
 
   aboutToAppear(): void {
     const context = getContext(this) as common.Context;
@@ -343,6 +344,10 @@ export struct BattleView {
     this.stopResultDriver();
     this.stopEnemyHint();
     this.stopBossWarning();
+    if (this.tipTimer !== 0) {
+      clearTimeout(this.tipTimer);
+      this.tipTimer = 0;
+    }
     if (this.resultRestartTimer !== 0) {
       clearTimeout(this.resultRestartTimer);
       this.resultRestartTimer = 0;
@@ -877,8 +882,12 @@ export struct BattleView {
 
   /** 轻量提示：原版用飘字，这里用居中 Toast 代替。 */
   private showTip(message: string): void {
+    if (this.tipTimer !== 0) {
+      clearTimeout(this.tipTimer);
+    }
     this.tip = message;
-    setTimeout(() => {
+    this.tipTimer = setTimeout(() => {
+      this.tipTimer = 0;
       if (this.tip === message) {
         this.tip = '';
       }
