@@ -104,7 +104,7 @@ curl -s -m 5 -o /dev/null -w "HTTP:%{http_code}\n" http://192.168.3.175:53318
 为每次构建使用唯一文件名，避免覆盖手机上的旧包：
 
 ```bash
-node .qoder/skills/xbbxz-offline-port/scripts/hokit-upload.mjs --hokit=http://<手机IP>:53318 --name=xbbxz-<用途>-<YYYYMMDD>.hap
+node .agent/skills/xbbxz-offline-port/scripts/hokit-upload.mjs --hokit=http://<手机IP>:53318 --name=xbbxz-<用途>-<YYYYMMDD>.hap
 ```
 
 默认上传 `entry\build\default\outputs\default\entry-default-unsigned.hap`，也可用 `--hap=<路径>` 指定。
@@ -177,7 +177,7 @@ $hdc = "D:\my_projects\xbbxz\tools\harmonyos-cli\5.1.0.849-windows-x64\command-l
 - 用提交完整 SHA 查询 run，不猜短 SHA：
 
 ```bash
-node .qoder/skills/xbbxz-offline-port/scripts/ci-run.mjs ssk-wh/hm-xbbxz "$(git rev-parse HEAD)"
+node .agent/skills/xbbxz-offline-port/scripts/ci-run.mjs ssk-wh/hm-xbbxz "$(git rev-parse HEAD)"
 ```
 
 - 脚本只访问公开 GitHub API，把公开 run 元数据写到仓库外 `preview/run-<id>`。

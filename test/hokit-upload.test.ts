@@ -87,7 +87,7 @@ test('uploads a HAP in Hokit chunks, verifies it and moves it without overwritin
   const address = server.address();
   assert.ok(address && typeof address === 'object');
   const base = `http://127.0.0.1:${address.port}`;
-  const script = resolve('.qoder/skills/xbbxz-offline-port/scripts/hokit-upload.mjs');
+  const script = resolve('.agent/skills/xbbxz-offline-port/scripts/hokit-upload.mjs');
   const args = [script, `--hap=${hap}`, `--hokit=${base}`, '--name=unique.hap'];
   const env = { NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' };
 

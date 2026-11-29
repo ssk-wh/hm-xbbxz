@@ -47,4 +47,4 @@
 - 协作硬规则：`AGENTS.md`
 - AI 执行 OpenSpec 的规则：`openspec/AGENTS.md`
 - 待办与问题唯一索引：`plans/2026-11-29-待办与问题索引.md`
-- 原版数值与像素事实：`plans/2026-11-29-战斗与结算界面复刻计划.md`、`.qoder/skills/xbbxz-offline-port/references/project-facts.md`
+- 原版数值与像素事实：`plans/2026-11-29-战斗与结算界面复刻计划.md`、`.agent/skills/xbbxz-offline-port/references/project-facts.md`

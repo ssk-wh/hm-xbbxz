@@ -48,7 +48,7 @@ description: 将小兵别嚣张新版 APK 静态复刻为 HarmonyOS NEXT 离线 
 3. 为每次构建使用唯一文件名，运行：
 
 ```bash
-node .qoder/skills/xbbxz-offline-port/scripts/hokit-upload.mjs --hokit=http://<手机IP>:53318 --name=xbbxz-<用途>-<YYYYMMDD>.hap
+node .agent/skills/xbbxz-offline-port/scripts/hokit-upload.mjs --hokit=http://<手机IP>:53318 --name=xbbxz-<用途>-<YYYYMMDD>.hap
 ```
 
 4. 脚本按 5 MiB 分块上传到 `/uploads`，核对大小后移动到 `/phone/<文件名>`（下载目录）；上传区或下载目录有同名文件时拒绝覆盖。可用 `--hap=<路径>` 指定其他 HAP。
@@ -82,7 +82,7 @@ node .qoder/skills/xbbxz-offline-port/scripts/hokit-upload.mjs --hokit=http://<�
 在仓库根目录运行：
 
 ```bash
-node .qoder/skills/xbbxz-offline-port/scripts/ci-run.mjs ssk-wh/hm-xbbxz "$(git rev-parse HEAD)"
+node .agent/skills/xbbxz-offline-port/scripts/ci-run.mjs ssk-wh/hm-xbbxz "$(git rev-parse HEAD)"
 ```
 
 可选第三个参数指定预览目录；默认是仓库同级的 `preview`。脚本只访问公开 GitHub API，写出 `run-<id>/run.json`，构建完成时补写 `artifacts.json`，不下载需要登录的 artifact。

@@ -18,7 +18,7 @@ function option(name, fallback = '') {
 }
 
 function usageError(message) {
-  console.error(`${message}\n用法: node .qoder/skills/xbbxz-offline-port/scripts/hokit-upload.mjs --hokit=http://<手机IP>:53318 [--hap=<HAP路径>] [--name=<唯一文件名.hap>]`);
+  console.error(`${message}\n用法: node .agent/skills/xbbxz-offline-port/scripts/hokit-upload.mjs --hokit=http://<手机IP>:53318 [--hap=<HAP路径>] [--name=<唯一文件名.hap>]`);
   process.exitCode = 1;
 }
 
