@@ -427,6 +427,10 @@ export struct BattleView {
     paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_warn.png`);
     paths.push(`${UI_ROOT}/ui/window/upgrade/button_master.png`);
     paths.push(`${UI_ROOT}/ui/window/upgrade/button_actived.png`);
+    // 背景地图单独按 1920 宽解码：4K 原图直接解码成 RGBA 要 33MB，真机上会被系统回收，
+    // 表现为战斗进行中背景整块突然消失；其余素材尺寸小，保持原样解码。
+    const backgroundPaths: string[] = [this.level.backgroundAsset];
+    await this.assets?.load(backgroundPaths.filter((path) => path.length > 0), 1920);
     await this.assets?.load(paths.filter((path) => path.length > 0));
     if (this.disposed) {
       return;
