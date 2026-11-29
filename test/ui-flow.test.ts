@@ -30,26 +30,19 @@ test('registers the original loading entrance world map and battle flow', () => 
   assert.match(storage, /putSync\('entranceGuideCompleted', profile[.]entranceGuideCompleted\)/);
 });
 
-test('shows the original first entrance guide and persists completion', () => {
+test('starts directly without the entrance guide or a start-level button', () => {
   const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
-  assert.match(entrance, /guideVisible = !this[.]profile[.]entranceGuideCompleted/);
-  assert.match(entrance, /if \(this[.]guideVisible\)/);
-  assert.match(entrance, /buildEntranceGuide/);
-  assert.match(entrance, /button_construct[.]png/);
-  assert.match(entrance, /Text\(`开始第 \$\{this[.]selectedLevel\} 关`\)/);
+  // 用户要求跳过前置引导直接开始：不弹引导、不出现「开始第 N 关」按钮。
+  assert.doesNotMatch(entrance, /guideVisible/);
+  assert.doesNotMatch(entrance, /buildEntranceGuide/);
+  assert.doesNotMatch(entrance, /开始第/);
+  assert.doesNotMatch(entrance, /重播新手引导/);
   assert.match(entrance, /startSelectedLevel\(\)/);
-  assert.match(entrance, /profile[.]entranceGuideCompleted = true/);
-  assert.match(entrance, /this[.]saveProfile\(\)/);
-  assert.match(entrance, /重播新手引导/);
-  assert.match(entrance, /Text\('指挥官，敌人已经靠近了，\\n快建造炮塔'\)/);
-  assert.match(entrance, /private buildEntranceGuide\(\)[\s\S]*?[.]hitTestBehavior\(HitTestMode[.]Default\)[\s\S]*?[.]onClick\(\(\) => this[.]startSelectedLevel\(\)\)[\s\S]*?private heroAnimationImages/);
-  assert.doesNotMatch(entrance, /[.]onClick\(\(\) => \{\}\)/);
-  for (const asset of ['bubble1.png', 'cricleshine.png', 'finger.png']) {
-    const path = `${RAW}/${UI_ROOT}/ui/window/guide/${asset}`;
-    assert.ok(existsSync(path), asset);
-    const png = readFileSync(path);
-    assert.deepEqual(Array.from(png.subarray(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
-  }
+  assert.match(entrance, /button_construct[.]png/);
+  // 顶部关卡链按原版恢复黄色进度条与 3~5 个动态节点。
+  assert.match(entrance, /level_bg_passed[.]png/);
+  assert.match(entrance, /visibleLevelOffsets/);
+  assert.match(entrance, /levelProgressWidth/);
 });
 
 test('uses recovered world map node geometry and chapter artwork', () => {
@@ -118,8 +111,8 @@ test('keeps entrance decoration from blocking the construct button hit area', ()
   for (const boarder of boarders) {
     assert.match(boarder, /[.]hitTestBehavior\(HitTestMode[.]None\)/);
   }
-  // “开始第 N 关”文字是玩家实际看到的入口，必须自身可点，而不只是靠下层按钮。
-  assert.match(entrance, /Text\(`开始第 \$\{this[.]selectedLevel\} 关`\)[\s\S]*?[.]onClick\(\(\) => this[.]startSelectedLevel\(\)\)/);
+  // 原版主菜单没有开始按钮；进入战斗的入口是底栏中央的金色按钮。
+  assert.match(entrance, /button_construct[.]png[\s\S]*?[.]onClick\(\(\) => this[.]startSelectedLevel\(\)\)/);
 });
 
 test('uses ArkTS supported component state and builder syntax', () => {

@@ -18,7 +18,6 @@ struct Index {
   @State private selectedLevel: number = 1;
   @State private panel: EntrancePanel = '';
   @State private tip: string = '';
-  @State private guideVisible: boolean = false;
   @State private uiFactor: number = 1;
   @State private left: number = 0;
   @State private top: number = 0;
@@ -27,7 +26,6 @@ struct Index {
   aboutToAppear(): void {
     this.store = new ProfileStore(getContext(this) as common.Context);
     this.profile = this.store.load();
-    this.guideVisible = !this.profile.entranceGuideCompleted;
     const params = router.getParams() as Record<string, string>;
     const requested = params ? Number(params['chapter']) : 0;
     const saved = AppStorage.get<number>('worldChapter') ?? 0;
@@ -66,10 +64,6 @@ struct Index {
         if (this.panel !== '') {
           this.buildPanel()
         }
-
-        if (this.guideVisible) {
-          this.buildEntranceGuide()
-        }
       }
       .width(UI_WIDTH * this.uiFactor)
       .height(UI_HEIGHT * this.uiFactor)
@@ -102,7 +96,14 @@ struct Index {
       .height(96 * this.uiFactor)
       .position({ x: 99.5 * this.uiFactor, y: 26 * this.uiFactor })
 
-    ForEach([-220, -115, 0, 118, 223], (offset: number, index: number) => {
+    // 原版凹槽里的黄色进度条：从凹槽左端一直填到当前关圆点中心。
+    Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_bg_passed.png`))
+      .width(this.levelProgressWidth() * this.uiFactor)
+      .height(24 * this.uiFactor)
+      .objectFit(ImageFit.Fill)
+      .position({ x: (99.5 + 36) * this.uiFactor, y: (26 + 36) * this.uiFactor })
+
+    ForEach(this.visibleLevelOffsets(), (offset: number, index: number) => {
       Stack() {
         Image($rawfile(`${UI_ROOT}/ui/window/entrance/${this.usesBossLevelArt(index) ? 'level_normal_boss.png' : 'level.png'}`))
           .width((this.usesBossLevelArt(index) ? 92 : 68) * this.uiFactor)
@@ -291,17 +292,6 @@ struct Index {
     .position({ x: 463 * this.uiFactor, y: 1203 * this.uiFactor })
     .onClick(() => this.showTip('离线版不含联网限时增益'))
 
-    Text(`开始第 ${this.selectedLevel} 关`)
-      .fontSize(23 * this.uiFactor)
-      .fontWeight(FontWeight.Bold)
-      .fontColor('#fff2b8')
-      .backgroundColor('#CC173F70')
-      .borderRadius(14 * this.uiFactor)
-      .padding({ left: 18 * this.uiFactor, right: 18 * this.uiFactor, top: 6 * this.uiFactor, bottom: 6 * this.uiFactor })
-      .position({ x: 375 * this.uiFactor, y: 1128 * this.uiFactor })
-      .translate({ x: '-50%' })
-      .onClick(() => this.startSelectedLevel())
-
     Stack() {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_construct.png`))
         .width(248 * this.uiFactor)
@@ -358,59 +348,6 @@ struct Index {
     .onClick(() => {
       this.panel = 'shop';
     })
-  }
-
-  @Builder
-  private buildEntranceGuide() {
-    Stack() {
-      Rect()
-        .width('100%')
-        .height(1160 * this.uiFactor)
-        .fill('#B3000000')
-      Rect()
-        .width(236 * this.uiFactor)
-        .height(174 * this.uiFactor)
-        .fill('#B3000000')
-        .position({ x: 0, y: 1160 * this.uiFactor })
-      Rect()
-        .width(236 * this.uiFactor)
-        .height(174 * this.uiFactor)
-        .fill('#B3000000')
-        .position({ x: 514 * this.uiFactor, y: 1160 * this.uiFactor })
-
-      Image($rawfile(`${UI_ROOT}/ui/window/guide/cricleshine.png`))
-        .width(310 * this.uiFactor)
-        .height(310 * this.uiFactor)
-        .position({ x: 220 * this.uiFactor, y: 1090 * this.uiFactor })
-        .opacity(0.9)
-
-      Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/guide/bubble1.png`))
-          .width(340 * this.uiFactor)
-          .height(355 * this.uiFactor)
-          .position({ x: 205 * this.uiFactor, y: 790 * this.uiFactor })
-        Text('指挥官，敌人已经靠近了，\n快建造炮塔')
-          .width(300 * this.uiFactor)
-          .height(170 * this.uiFactor)
-          .fontSize(28 * this.uiFactor)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#21496b')
-          .textAlign(TextAlign.Center)
-          .position({ x: 225 * this.uiFactor, y: 855 * this.uiFactor })
-      }
-      .width(750 * this.uiFactor)
-      .height(1334 * this.uiFactor)
-
-      Image($rawfile(`${UI_ROOT}/ui/window/guide/finger.png`))
-        .width(110 * this.uiFactor)
-        .height(120 * this.uiFactor)
-        .position({ x: 350 * this.uiFactor, y: 1135 * this.uiFactor })
-    }
-    .width(750 * this.uiFactor)
-    .height(1334 * this.uiFactor)
-    .position({ x: 0, y: 0 })
-    .hitTestBehavior(HitTestMode.Default)
-    .onClick(() => this.startSelectedLevel())
   }
 
   private heroAnimationImages(heroId: string): ImageFrameInfo[] {
@@ -559,15 +496,6 @@ struct Index {
               .fontSize(22 * this.uiFactor)
               .fontColor('#7a6546')
               .margin({ top: 12 * this.uiFactor })
-            Text('重播新手引导')
-              .fontSize(24 * this.uiFactor)
-              .fontWeight(FontWeight.Bold)
-              .fontColor('#2e6594')
-              .margin({ top: 24 * this.uiFactor })
-              .onClick(() => {
-                this.panel = '';
-                this.guideVisible = true;
-              })
           }
           .width('100%')
           .padding({ left: 44 * this.uiFactor, right: 44 * this.uiFactor, top: 20 * this.uiFactor })
@@ -668,11 +596,8 @@ struct Index {
   }
 
   private startSelectedLevel(): void {
-    if (this.guideVisible) {
-      this.guideVisible = false;
-      this.profile.entranceGuideCompleted = true;
-      this.saveProfile();
-    }
+    this.profile.entranceGuideCompleted = true;
+    this.saveProfile();
     router.pushUrl({ url: 'pages/Battle', params: { levelId: `level${this.selectedLevel}` } });
   }
 
@@ -688,9 +613,43 @@ struct Index {
     this.tip = message;
   }
 
+  /**
+   * 原版顶部关卡链只显示当前关前后两关：低关卡时从第 1 关开始（3~4 个点），
+   * 之后固定 5 个点整体向右滑动。当前关在链中的槽位随之前移，不是永远居中。
+   */
+  private visibleLevelOffsets(): number[] {
+    const count = this.visibleLevelCount();
+    const result: number[] = [];
+    for (let index = 0; index < count; index++) {
+      result.push((index - (count - 1) / 2) * 96);
+    }
+    return result;
+  }
+
+  private visibleLevelCount(): number {
+    const chapter = this.currentChapter();
+    const last = Math.min(this.selectedLevel + 2, chapter.endLevel);
+    return last - this.firstVisibleLevel() + 1;
+  }
+
+  private currentLevelOffset(): number {
+    const offsets = this.visibleLevelOffsets();
+    const index = this.selectedLevel - this.firstVisibleLevel();
+    if (offsets.length === 0) {
+      return 0;
+    }
+    return offsets[Math.max(0, Math.min(index, offsets.length - 1))];
+  }
+
+  private levelProgressWidth(): number {
+    // 底板凹槽左端（x=99.5+36）到当前关圆点中心。
+    const start = 99.5 + 36;
+    return Math.max(0, 375 + this.currentLevelOffset() - start);
+  }
+
   private firstVisibleLevel(): number {
     const chapter = this.currentChapter();
-    return Math.max(chapter.startLevel, Math.min(this.selectedLevel - 3, chapter.endLevel - 4));
+    return Math.max(chapter.startLevel, this.selectedLevel - 2);
   }
 
   private visibleLevelNumber(index: number): number {
