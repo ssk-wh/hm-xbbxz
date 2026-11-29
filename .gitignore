@@ -2,6 +2,7 @@
 .tmp*/
 .qoder/*
 !.qoder/skills/
+.workbuddy-ai/
 
 # HarmonyOS / Hvigor
 .hvigor/
