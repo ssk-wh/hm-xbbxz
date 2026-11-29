@@ -20,8 +20,8 @@ const ENEMY_FOOT_RATIO = 0.72;
  * 实拍 1080×2340（4.74 关卡单位/像素）实测底座宽约 117px、高约 74px
  * → 关卡坐标里约 24.7×15.6，这里取 12×7.5 的半宽/半高。
  */
-const PAD_HALF_WIDTH = 12;
-const PAD_HALF_HEIGHT = 7.5;
+export const PAD_HALF_WIDTH = 12;
+export const PAD_HALF_HEIGHT = 7.5;
 
 interface TowerAnimationRuntime {
   clock: BattleTowerAnimationClock;

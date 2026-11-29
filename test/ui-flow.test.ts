@@ -30,12 +30,13 @@ test('registers the original loading entrance world map and battle flow', () => 
   assert.match(storage, /putSync\('entranceGuideCompleted', profile[.]entranceGuideCompleted\)/);
 });
 
-test('starts directly without the entrance guide or a start-level button', () => {
+test('starts directly with a non-blocking local guide instead of a start-level button', () => {
   const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
-  // 用户要求跳过前置引导直接开始：不弹引导、不出现「开始第 N 关」按钮。
+  // 开始流程不设前置门槛：没有「开始第 N 关」按钮，也没有会拦住进入战斗的引导页。
+  // 原版首屏引导是覆盖层（气泡 + 手指 + 光圈），不拦截点击，点「炮塔」或开战即算完成。
   assert.doesNotMatch(entrance, /guideVisible/);
-  assert.doesNotMatch(entrance, /buildEntranceGuide/);
   assert.doesNotMatch(entrance, /开始第/);
+  assert.match(entrance, /buildEntranceGuide\(\)[\s\S]*?hitTestBehavior\(HitTestMode\.None\)/);
   assert.doesNotMatch(entrance, /重播新手引导/);
   assert.match(entrance, /startSelectedLevel\(\)/);
   assert.match(entrance, /button_construct[.]png/);

@@ -9,6 +9,8 @@ import { ProfileStore } from '../game/storage';
 import { UI_HEIGHT, UI_ROOT, UI_WIDTH, UiRect, formatCoins, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait } from '../ui/uiLayout';
 import { CODEX_CELL_COUNT, CODEX_GRID, MORE_DRAWER_BUTTON, SETTINGS_PILL, SETTINGS_ROWS, SKILL_ROW_HEIGHT, SettingsRowDefinition, codexCellRect, panelCloseRect, panelContentRect, panelFrame, panelOrigin, panelRibbonRect, skillRowMetric } from '../ui/panelLayout';
 import { OfflineIncome, computeOfflineIncome, emptyOfflineIncome, formatOfflineDuration } from '../game/offlineIncome';
+import { GUIDE_BADGE, GUIDE_BUBBLE, GUIDE_TEXT, guideBadgeRect, guideBubbleRect, guideFingerRect, guideRingRect } from '../ui/guideLayout';
+import { levelToScreen, padScreenSize } from '../ui/entrancePads';
 
 type EntrancePanel = '' | 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade' | 'codex' | 'offline';
 
@@ -22,6 +24,14 @@ interface EnemyCodexRow {
 
 interface CodexEntry extends EnemyCodexRow {
   known: boolean;
+}
+
+/** 首屏塔位底座的屏幕几何（设计坐标，未乘 uiFactor）。 */
+interface PadView {
+  x: number;
+  y: number;
+  halfWidth: number;
+  halfHeight: number;
 }
 
 @Entry
@@ -94,6 +104,8 @@ struct Index {
         .height('100%')
         .objectFit(ImageFit.Cover)
 
+      this.buildEntrancePads()
+
       Stack() {
         this.buildLevelStrip()
         this.buildLeftMenu()
@@ -102,6 +114,11 @@ struct Index {
 
         if (this.moreOpen) {
           this.buildMoreDrawer()
+        }
+
+        // 原版首屏引导（本地驱动，完成一次后不再出现）。
+        if (!this.profile.entranceGuideCompleted && this.panel === '' && !this.moreOpen) {
+          this.buildEntranceGuide()
         }
 
         if (this.tip !== '') {
@@ -141,6 +158,40 @@ struct Index {
     .width('100%')
     .height('100%')
     .backgroundColor('#173f70')
+    // 原版沉浸式：画面顶到状态栏、底到导航条，不留安全区白边。
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+  }
+
+  @Builder
+  private buildEntrancePads() {
+    // 原版首屏的关卡塔位底座是运行时按 MapData.slots 摆的（4K 底图里没有），
+    // 这里按与战斗渲染器相同的裁切公式把它们画回去。
+    ForEach(this.entrancePadViews(), (pad: PadView, index: number) => {
+      Stack() {
+        Ellipse()
+          .width(pad.halfWidth * 2.3 * this.uiFactor)
+          .height(pad.halfHeight * 1.9 * this.uiFactor)
+          .fill('rgba(24,30,44,0.38)')
+          .position({ x: -pad.halfWidth * 1.15 * this.uiFactor, y: -pad.halfHeight * 0.55 * this.uiFactor })
+        Polygon()
+          .width(pad.halfWidth * 2 * this.uiFactor)
+          .height(pad.halfHeight * 2 * this.uiFactor)
+          .points([[pad.halfWidth * this.uiFactor, 0],
+            [pad.halfWidth * 2 * this.uiFactor, pad.halfHeight * this.uiFactor],
+            [pad.halfWidth * this.uiFactor, pad.halfHeight * 2 * this.uiFactor],
+            [0, pad.halfHeight * this.uiFactor]])
+          .fill('rgba(96,112,206,0.95)')
+          .stroke('#cfe0ff')
+          .strokeWidth(1.4 * this.uiFactor)
+      }
+      .width(pad.halfWidth * 2 * this.uiFactor)
+      .height(pad.halfHeight * 2 * this.uiFactor)
+      .position({
+        x: (pad.x - pad.halfWidth) * this.uiFactor,
+        y: (pad.y - pad.halfHeight) * this.uiFactor
+      })
+      .hitTestBehavior(HitTestMode.None)
+    }, (pad: PadView, index: number) => `entrance_pad_${index}`)
   }
 
   @Builder
@@ -339,6 +390,7 @@ struct Index {
     .height(140 * this.uiFactor)
     .position({ x: 0 * this.uiFactor, y: (1161.5 + this.bottomOffset()) * this.uiFactor })
     .onClick(() => {
+      this.finishEntranceGuide();
       this.panel = 'upgrade';
     })
 
@@ -560,6 +612,90 @@ struct Index {
     .width(750 * this.uiFactor)
     .height(this.designHeight * this.uiFactor)
     .position({ x: 0, y: 0 })
+  }
+
+  @Builder
+  private buildEntranceGuide() {
+    // 原版首屏引导（引导1.png）：光圈圈住「炮塔」、白色气泡写提示、手指指引、技能入口挂红角标。
+    Stack() {
+      Image($rawfile(`${UI_ROOT}/ui/window/guide/cricleshine.png`))
+        .width(guideRingRect(this.designHeight).width * this.uiFactor)
+        .height(guideRingRect(this.designHeight).height * this.uiFactor)
+        .position({
+          x: guideRingRect(this.designHeight).x * this.uiFactor,
+          y: guideRingRect(this.designHeight).y * this.uiFactor
+        })
+        .hitTestBehavior(HitTestMode.None)
+
+      // 气泡尾巴：菱形，压在气泡左下边缘。
+      Rect()
+        .width(GUIDE_BUBBLE.tailSize * this.uiFactor)
+        .height(GUIDE_BUBBLE.tailSize * this.uiFactor)
+        .radius(4 * this.uiFactor)
+        .fill('#ffffff')
+        .stroke('#2f6fb0')
+        .strokeWidth(3 * this.uiFactor)
+        .rotate({ angle: 45 })
+        .position({
+          x: (guideBubbleRect(this.designHeight).x + GUIDE_BUBBLE.tailX) * this.uiFactor,
+          y: (guideBubbleRect(this.designHeight).y + GUIDE_BUBBLE.height - GUIDE_BUBBLE.tailSize * 0.55) * this.uiFactor
+        })
+        .hitTestBehavior(HitTestMode.None)
+
+      Rect()
+        .width(guideBubbleRect(this.designHeight).width * this.uiFactor)
+        .height(guideBubbleRect(this.designHeight).height * this.uiFactor)
+        .radius(GUIDE_BUBBLE.radius * this.uiFactor)
+        .fill('#ffffff')
+        .stroke('#2f6fb0')
+        .strokeWidth(3 * this.uiFactor)
+        .position({
+          x: guideBubbleRect(this.designHeight).x * this.uiFactor,
+          y: guideBubbleRect(this.designHeight).y * this.uiFactor
+        })
+        .hitTestBehavior(HitTestMode.None)
+
+      Text(GUIDE_TEXT)
+        .width((guideBubbleRect(this.designHeight).width - 44) * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(27 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#20303f')
+        .position({
+          x: (guideBubbleRect(this.designHeight).x + 22) * this.uiFactor,
+          y: (guideBubbleRect(this.designHeight).y + 30) * this.uiFactor
+        })
+        .hitTestBehavior(HitTestMode.None)
+
+      Image($rawfile(`${UI_ROOT}/ui/window/guide/finger.png`))
+        .width(guideFingerRect(this.designHeight).width * this.uiFactor)
+        .height(guideFingerRect(this.designHeight).height * this.uiFactor)
+        .position({
+          x: guideFingerRect(this.designHeight).x * this.uiFactor,
+          y: guideFingerRect(this.designHeight).y * this.uiFactor
+        })
+        .hitTestBehavior(HitTestMode.None)
+
+      // 技能入口右上角红角标（原版为红色感叹号提示）。
+      Stack() {
+        Circle({ width: GUIDE_BADGE.size * this.uiFactor, height: GUIDE_BADGE.size * this.uiFactor })
+          .fill('#e8322b')
+          .stroke('#ffffff')
+          .strokeWidth(3 * this.uiFactor)
+        Text('!')
+          .fontSize(30 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#ffffff')
+      }
+      .width(guideBadgeRect().width * this.uiFactor)
+      .height(guideBadgeRect().height * this.uiFactor)
+      .position({ x: guideBadgeRect().x * this.uiFactor, y: guideBadgeRect().y * this.uiFactor })
+      .hitTestBehavior(HitTestMode.None)
+    }
+    .width(750 * this.uiFactor)
+    .height(this.designHeight * this.uiFactor)
+    .position({ x: 0, y: 0 })
+    .hitTestBehavior(HitTestMode.None)
   }
 
   @Builder
@@ -1148,8 +1284,7 @@ struct Index {
   }
 
   private startSelectedLevel(): void {
-    this.profile.entranceGuideCompleted = true;
-    this.saveProfile();
+    this.finishEntranceGuide();
     router.pushUrl({ url: 'pages/Battle', params: { levelId: `level${this.selectedLevel}` } });
   }
 
@@ -1171,9 +1306,17 @@ struct Index {
       this.showTip('先完成前置关卡解锁 Boss');
       return;
     }
+    this.finishEntranceGuide();
+    router.pushUrl({ url: 'pages/Battle', params: { levelId: definition.id } });
+  }
+
+  /** 首屏引导只在第一次进入时出现；点「炮塔」或开战都算完成。 */
+  private finishEntranceGuide(): void {
+    if (this.profile.entranceGuideCompleted) {
+      return;
+    }
     this.profile.entranceGuideCompleted = true;
     this.saveProfile();
-    router.pushUrl({ url: 'pages/Battle', params: { levelId: definition.id } });
   }
 
   private saveProfile(): void {
@@ -1265,6 +1408,18 @@ struct Index {
   }
 
   /** 底部元素相对 1334 基准画布向下偏移量（贴底）。 */
+  /** 当前关卡的塔位底座在首屏画布上的位置（与战斗渲染器同一裁切公式）。 */
+  private entrancePadViews(): PadView[] {
+    const level = this.selectedLevelDefinition();
+    const size = padScreenSize(level.width, level.height, UI_WIDTH, this.designHeight);
+    const views: PadView[] = [];
+    for (let index = 0; index < level.slots.length; index += 1) {
+      const point = levelToScreen(level.slots[index].x, level.slots[index].y, level.width, level.height, UI_WIDTH, this.designHeight);
+      views.push({ x: point.x, y: point.y, halfWidth: size.halfWidth, halfHeight: size.halfHeight });
+    }
+    return views;
+  }
+
   private bottomOffset(): number {
     return this.designHeight - UI_HEIGHT;
   }

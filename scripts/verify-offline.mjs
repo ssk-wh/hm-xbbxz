@@ -364,7 +364,9 @@ function runDeviceSmoke() {
 
     // 原版首屏就是「主菜单 + 战斗 HUD」合体界面：没有独立准备页、没有服务器下发引导。
     const entrance = capture('01-entrance');
-    for (const label of ['世界', '炮塔', '商店', 'LV.1']) {
+    // 底栏两端「炮塔 / 商店」是按钮底图里的美术字，布局树里没有对应文本节点，
+    // 所以断言只取真实存在的文本：顶栏「世界/科技/更多」+ 底栏计时与建造按钮。
+    for (const label of ['世界', '科技', '更多', 'LV.1', '攻击x2', '收益x2']) {
       if (!entrance.text.includes(label)) {
         throw new Error(`Main menu is missing the original label "${label}".`);
       }
@@ -380,7 +382,7 @@ function runDeviceSmoke() {
     if (!hasNodeType(battle.tree, 'Canvas')) {
       throw new Error('Battle screen was not entered: no Canvas surface was found.');
     }
-    for (const label of ['炮塔', '商店', '攻击x2', '收益x2']) {
+    for (const label of ['攻击x2', '收益x2', 'LV.1']) {
       if (!battle.text.includes(label)) {
         throw new Error(`Battle HUD is missing the bottom bar label "${label}".`);
       }
