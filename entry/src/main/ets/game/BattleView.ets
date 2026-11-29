@@ -571,7 +571,9 @@ export struct BattleView {
         Image($rawfile(`${UI_ROOT}/ui/window/skill/skill_button_bg_new.png`))
           .width(109 * this.uiFactor)
           .height(114 * this.uiFactor)
-        Image($rawfile(this.skills.length > 0 ? this.skills[0].asset : `${UI_ROOT}/ui/window/skill/skill_lightning_icon.png`))
+        Image($rawfile(this.skills.length > 0
+          ? this.skills[0].asset
+          : 'game_assets/skills/skill_lightning_icon.png'))
           .width(78 * this.uiFactor)
           .height(78 * this.uiFactor)
           .objectFit(ImageFit.Contain)
