@@ -12,11 +12,11 @@
 
 **机制已实现，最近一次全量校验需在提交前复跑。**
 
-- 已实现：`npm test` 运行 `test/*.test.ts` 全部回归（2026-11-29 记录为 104 项全绿）；`npm run verify:offline` 执行测试、Windows 本地 HAP 构建、HAP ZIP 结构校验，报告写入仓库外 `../preview/offline-verify/<时间戳>`；`npm run verify:device` 额外做安装、启动、截图与引导不重复验证。
+- 已实现：`npm test` 运行 `test/*.test.ts` 全部回归（2026-11-29 记录为 104 项全绿）；`npm run verify:offline` 执行测试、Windows 本地 HAP 构建、HAP ZIP 结构校验，报告写入仓库外 `../preview/offline-verify/<时间戳>`；`npm run verify:device` 额外做安装、启动、截图，并验证重启直接回主菜单。
 - 已实现（包校验）：HAP 必须包含 3 个引导资源（`guide/bubble1.png`、`guide/cricleshine.png`、`guide/finger.png`）、1 个炮塔动画清单示例、共 40 个炮塔动画 JSON；出现 `ohos.permission.INTERNET` 直接失败；校验备用炮塔清单的 `baseTowerId` 与来源 bundle。
 - 已实现（离线）：`module.json5` 未声明 INTERNET；`entry/src/main` 无 http(s) 引用；音效/音乐/关卡进度/金币均走本地 preferences。
 - 缺口：本次文档整理没有执行全量 `verify:offline`（会构建），因此不能声称「当前 HEAD 已通过完整离线校验」；真机验证仍依赖可用设备与 Hokit 签名。
-- 缺口：device-smoke 对入口文案的断言与当前无引导实现不一致（见 `openspec/specs/onboarding/spec.md`），需同步修正。
+- 已修正：device-smoke 不再断言任何引导文案（见 `openspec/specs/onboarding/spec.md`）。
 
 ## Requirements
 
@@ -94,7 +94,7 @@ HAP 校验 SHALL 验证引导资源、炮塔动画清单数量与关键字段，
 
 ### Requirement: 存档只写本地
 
-存档 SHALL 使用 HarmonyOS 本地 preferences，包含金币、解锁关卡、选中英雄、音效/音乐开关、引导标记、通关列表与关卡记录；不得上传云端。
+存档 SHALL 使用 HarmonyOS 本地 preferences，包含金币、解锁关卡、选中英雄、音效/音乐开关、高帧率与伤害数字开关、离线时间戳、通关列表与关卡记录；不得上传云端。
 
 #### Scenario: 重启后读档
 

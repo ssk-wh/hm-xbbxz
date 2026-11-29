@@ -15,7 +15,6 @@ export class PlayerProfile {
   highFrameRate: boolean = true;
   /** 原版「系统设置 → 伤害数字」：关闭后不绘制伤害/暴击飘字。 */
   showDamageNumbers: boolean = true;
-  entranceGuideCompleted: boolean = false;
   /** 上次离开主菜单的时间戳（毫秒）；0 表示没有记录，离线收益不结算。 */
   lastSeenAt: number = 0;
   completedLevels: string[] = [];

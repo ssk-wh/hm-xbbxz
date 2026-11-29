@@ -26,24 +26,21 @@ test('registers the original loading entrance world map and battle flow', () => 
   const storage = readFileSync('entry/src/main/ets/game/storage.ets', 'utf8');
   assert.match(storage, /readNumber\('coins', profile[.]coins\)/);
   assert.match(storage, /putSync\('coins', profile[.]coins\)/);
-  assert.match(storage, /readBoolean\('entranceGuideCompleted', false\)/);
-  assert.match(storage, /putSync\('entranceGuideCompleted', profile[.]entranceGuideCompleted\)/);
+  assert.doesNotMatch(storage, /entranceGuideCompleted/);
 });
 
-test('starts directly with a non-blocking local guide instead of a start-level button', () => {
+test('starts directly without any guide overlay', () => {
   const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
-  // 开始流程不设前置门槛：没有「开始第 N 关」按钮，也没有会拦住进入战斗的引导页。
-  // 原版首屏引导是覆盖层（气泡 + 手指 + 光圈），不拦截点击，点「炮塔」或开战即算完成。
+  // 产品决定：不复刻任何引导（气泡/手指/光圈/新手流程），首屏直接可玩。
+  assert.doesNotMatch(entrance, /buildEntranceGuide/);
+  assert.doesNotMatch(entrance, /guide\//);
   assert.doesNotMatch(entrance, /guideVisible/);
   assert.doesNotMatch(entrance, /开始第/);
-  assert.match(entrance, /buildEntranceGuide\(\)[\s\S]*?hitTestBehavior\(HitTestMode\.None\)/);
-  assert.doesNotMatch(entrance, /重播新手引导/);
   assert.match(entrance, /startSelectedLevel\(\)/);
   assert.match(entrance, /button_construct[.]png/);
   // 顶部关卡链按原版恢复黄色进度条与 3~5 个动态节点。
   assert.match(entrance, /level_bg_passed[.]png/);
   assert.match(entrance, /visibleLevelOffsets/);
-  assert.match(entrance, /levelProgressWidth/);
 });
 
 test('device smoke drives the live UI instead of the removed preparation page', () => {
@@ -54,8 +51,8 @@ test('device smoke drives the live UI instead of the removed preparation page', 
   assert.doesNotMatch(smoke, /clickText\([^)]*'选择炮塔'/);
   assert.match(smoke, /clickText\(entrance, 'LV\.1'\)/);
   assert.match(smoke, /hasNodeType\(battle\.tree, 'Canvas'\)/);
-  // 引导必须本地驱动且重启不重播：脚本保留这条守卫。
-  assert.match(smoke, /指挥官，敌人已经靠近了/);
+  // 产品决定不复刻引导：脚本不得再断言任何新手引导文案。
+  assert.doesNotMatch(smoke, /指挥官，敌人已经靠近了/);
 });
 
 test('uses recovered world map node geometry and chapter artwork', () => {

@@ -391,15 +391,15 @@ function runDeviceSmoke() {
       throw new Error('Battle HUD opened in a paused state.');
     }
 
-    // 引导必须本地驱动且不重复：重启后直接回到主菜单，不能再弹引导。
+    // 产品决定不复刻任何引导：重启后必须直接回到主菜单。
     stopBoundUiTestDaemon();
     hdcRun(['shell', 'aa', 'force-stop', bundleName]);
     startApp();
     wait(2000);
     bindUiTestDaemon();
     const relaunched = capture('03-menu-relaunch');
-    if (!relaunched.text.includes('世界') || relaunched.text.includes('指挥官，敌人已经靠近了')) {
-      throw new Error('Relaunch did not return to the main menu or replayed the remote guide.');
+    if (!relaunched.text.includes('世界')) {
+      throw new Error('Relaunch did not return to the main menu.');
     }
 
     return {
