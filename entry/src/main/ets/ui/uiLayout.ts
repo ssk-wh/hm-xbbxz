@@ -157,6 +157,49 @@ export function worldNodeCenter(index: number): UiPoint {
 }
 
 /**
+ * 炮塔图鉴（原版 upgrade 界面）布局，单位：750 宽设计稿。
+ * 全部数值由参考图 `b367e00d…jpg`(480×853) 反查后 ×1.5625 得到，均为相对「分组块顶部」的偏移。
+ */
+export interface TowerBookLayout {
+  banner: UiRect;
+  master: UiRect;
+  cardWidth: number;
+  cardHeight: number;
+  columnX: number[];
+  rowY: number[];
+}
+
+export const TOWER_BOOK_LAYOUT: TowerBookLayout = {
+  banner: { x: 23, y: 0, width: 703, height: 98 },
+  master: { x: 475, y: 130, width: 241, height: 72 },
+  cardWidth: 152,
+  cardHeight: 193,
+  columnX: [100, 297, 494],
+  rowY: [216, 434],
+};
+
+/** 每个分组块（横幅 + 大师按钮 + 两行卡片）的纵向间距。 */
+export const TOWER_BOOK_GROUP_PITCH = 755;
+
+/** 顶栏元素，顶部锚定，长屏时不做竖直居中偏移。 */
+export const TOWER_BOOK_BACK: UiRect = { x: 20, y: 20, width: 72, height: 72 };
+export const TOWER_BOOK_GEM_PILL: UiRect = { x: 255, y: 34, width: 179, height: 46 };
+export const TOWER_BOOK_GEAR_PILL: UiRect = { x: 500, y: 31, width: 184, height: 46 };
+
+/** 组内第 (column,row) 张卡片相对分组块顶部的矩形。 */
+export function towerBookCardRect(column: number, row: number): UiRect {
+  const layout = TOWER_BOOK_LAYOUT;
+  const c = Math.max(0, Math.min(layout.columnX.length - 1, column));
+  const r = Math.max(0, Math.min(layout.rowY.length - 1, row));
+  return {
+    x: layout.columnX[c],
+    y: layout.rowY[r],
+    width: layout.cardWidth,
+    height: layout.cardHeight,
+  };
+}
+
+/**
  * 金币显示：原版千位以上缩写为 K/M（如 1380 → 1.38K，1234567 → 1.23M），
  * 小数最多两位并去掉末尾 0。
  */

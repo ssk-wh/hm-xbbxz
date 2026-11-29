@@ -30,7 +30,19 @@ import {
   sampleBossWarning,
   sampleEnemyHint,
 } from './battleTimelines';
-import { UI_HEIGHT, UI_ROOT, UI_WIDTH, formatCoins } from '../ui/uiLayout';
+import {
+  TOWER_BOOK_BACK,
+  TOWER_BOOK_GEAR_PILL,
+  TOWER_BOOK_GEM_PILL,
+  TOWER_BOOK_GROUP_PITCH,
+  TOWER_BOOK_LAYOUT,
+  UiRect,
+  UI_HEIGHT,
+  UI_ROOT,
+  UI_WIDTH,
+  formatCoins,
+  towerBookCardRect,
+} from '../ui/uiLayout';
 
 const SOUND_FILES: Map<string, string> = new Map([
   ['build', 'game_assets/audio/ui/tower_buy.wav'],
@@ -1191,116 +1203,252 @@ export struct BattleView {
     }
   }
 
-  /** 原版炮塔图鉴：四个分组横幅 + 每组 6 张卡片 + 炮塔大师按钮。 */
+  /**
+   * 原版炮塔图鉴（upgrade 界面）：全屏蓝色面板 + 顶栏 + 每个分组一条绶带横幅 + 2×3 卡片 + 炮塔大师。
+   * 参考图 `b367e00d…jpg`(480×853)：面板直接铺满屏幕（没有黑色遮罩），横幅比卡片网格更宽。
+   */
   @Builder
   private buildTowerBook() {
     Stack() {
-      Rect()
-        .width('100%')
-        .height('100%')
-        .fill('#CC08131C')
+      // 1. 全屏蓝色底板（原版没有半透明黑幕）
+      Column()
+        .width(UI_WIDTH * this.uiFactor)
+        .height(this.designHeight * this.uiFactor)
+        .linearGradient({
+          angle: 180,
+          colors: [['#2C86C8', 0], ['#1B5C92', 0.55], ['#123E63', 1]],
+        })
         .onClick(() => this.toggleTowerBook())
 
+      // 2. 滚动区：顶部让出顶栏高度，第一个横幅落在设计稿 y=203
       Scroll() {
         Column() {
           ForEach(TOWER_BOOK_GROUPS, (group: TowerBookGroup) => {
-            Column() {
+            Stack() {
+              // 绶带横幅
+              Rect()
+                .width(TOWER_BOOK_LAYOUT.banner.width * this.uiFactor)
+                .height(TOWER_BOOK_LAYOUT.banner.height * this.uiFactor)
+                .fill(group.color)
+                .borderRadius(10 * this.uiFactor)
+                .shadow({ radius: 10 * this.uiFactor, color: '#66000000', offsetY: 4 * this.uiFactor })
+                .position({
+                  x: TOWER_BOOK_LAYOUT.banner.x * this.uiFactor,
+                  y: TOWER_BOOK_LAYOUT.banner.y * this.uiFactor,
+                })
+              Image($rawfile(`${UI_ROOT}/ui/window/upgrade/card_star.png`))
+                .width(52 * this.uiFactor)
+                .height(52 * this.uiFactor)
+                .position({
+                  x: (TOWER_BOOK_LAYOUT.banner.x + 18) * this.uiFactor,
+                  y: (TOWER_BOOK_LAYOUT.banner.y + 23) * this.uiFactor,
+                })
+              Text(`总星数: ${this.towerBookStars(group.series)}`)
+                .fontSize(28 * this.uiFactor)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#ffffff')
+                .textShadow({ radius: 3 * this.uiFactor, color: '#5a2a00', offsetY: 2 * this.uiFactor })
+                .position({
+                  x: (TOWER_BOOK_LAYOUT.banner.x + 80) * this.uiFactor,
+                  y: (TOWER_BOOK_LAYOUT.banner.y + 30) * this.uiFactor,
+                })
+              Text(group.name)
+                .fontSize(42 * this.uiFactor)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#ffffff')
+                .textShadow({ radius: 3 * this.uiFactor, color: '#5a2a00', offsetY: 2 * this.uiFactor })
+                .width(TOWER_BOOK_LAYOUT.banner.width * this.uiFactor)
+                .textAlign(TextAlign.Center)
+                .position({
+                  x: TOWER_BOOK_LAYOUT.banner.x * this.uiFactor,
+                  y: (TOWER_BOOK_LAYOUT.banner.y + 26) * this.uiFactor,
+                })
+
+              // 炮塔大师按钮
               Stack() {
-                Rect()
-                  .width(690 * this.uiFactor)
-                  .height(64 * this.uiFactor)
-                  .fill(group.color)
-                  .borderRadius(8 * this.uiFactor)
-                Image($rawfile(`${UI_ROOT}/ui/window/upgrade/card_star.png`))
-                  .width(46 * this.uiFactor)
-                  .height(46 * this.uiFactor)
-                  .position({ x: 14 * this.uiFactor, y: 9 * this.uiFactor })
-                Text(`总星数: ${this.towerBookStars(group.series)}   ${group.name}`)
+                Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_master.png`))
+                  .width(TOWER_BOOK_LAYOUT.master.width * this.uiFactor)
+                  .height(TOWER_BOOK_LAYOUT.master.height * this.uiFactor)
+                Text('炮塔大师')
                   .fontSize(28 * this.uiFactor)
                   .fontWeight(FontWeight.Bold)
                   .fontColor('#ffffff')
-                  .textShadow({ radius: 2 * this.uiFactor, color: '#5a2a00', offsetY: 1 * this.uiFactor })
+                  .textShadow({ radius: 3 * this.uiFactor, color: '#5b3a00', offsetY: 2 * this.uiFactor })
               }
-              .width(690 * this.uiFactor)
-              .height(64 * this.uiFactor)
+              .width(TOWER_BOOK_LAYOUT.master.width * this.uiFactor)
+              .height(TOWER_BOOK_LAYOUT.master.height * this.uiFactor)
+              .position({
+                x: TOWER_BOOK_LAYOUT.master.x * this.uiFactor,
+                y: TOWER_BOOK_LAYOUT.master.y * this.uiFactor,
+              })
+              .onClick(() => this.showTip('炮塔大师：把同系列炮塔全部升至满级'))
 
-              Stack() {
-                // 原版图鉴面板是纯蓝色圆角底板；同名"master bg"素材其实是人物宣传图，不能当底板。
-                Rect()
-                  .width(690 * this.uiFactor)
-                  .height(850 * this.uiFactor)
-                  .fill('#1a6ead')
-                  .borderRadius(12 * this.uiFactor)
-                  .border({ width: 2 * this.uiFactor, color: '#4a9bd8' })
-                Stack() {
-                  Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_master.png`))
-                    .width(243 * this.uiFactor)
-                    .height(85 * this.uiFactor)
-                  Text('炮塔大师')
-                    .fontSize(26 * this.uiFactor)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#ffffff')
-                }
-                .width(243 * this.uiFactor)
-                .height(85 * this.uiFactor)
-                .position({ x: 420 * this.uiFactor, y: 16 * this.uiFactor })
-                .onClick(() => this.showTip('炮塔大师：把同系列炮塔全部升至满级'))
-                Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceAround }) {
-                ForEach(this.towerBookCards(group.series), (tower: TowerDefinition) => {
-                  Stack() {
-                    Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_actived.png`))
-                      .width(208 * this.uiFactor)
-                      .height(228 * this.uiFactor)
-                    Image($rawfile(tower.asset))
-                      .width(150 * this.uiFactor)
-                      .height(130 * this.uiFactor)
-                      .objectFit(ImageFit.Contain)
-                      .position({ x: 29 * this.uiFactor, y: 14 * this.uiFactor })
-                    Text(tower.name)
-                      .fontSize(20 * this.uiFactor)
-                      .fontColor('#f2f8ff')
-                      .position({ x: 0, y: 152 * this.uiFactor })
-                      .width('100%')
-                      .textAlign(TextAlign.Center)
-                    Image($rawfile(`${UI_ROOT}/ui/window/upgrade/card_star.png`))
-                      .width(36 * this.uiFactor)
-                      .height(36 * this.uiFactor)
-                      .position({ x: 8 * this.uiFactor, y: 184 * this.uiFactor })
-                    Text(`0/${tower.maxLevel}`)
-                      .fontSize(18 * this.uiFactor)
-                      .fontColor('#dceaff')
-                      .position({ x: 48 * this.uiFactor, y: 190 * this.uiFactor })
-                  }
-                  .width(208 * this.uiFactor)
-                  .height(228 * this.uiFactor)
-                  .margin({ bottom: 12 * this.uiFactor })
-                }, (tower: TowerDefinition) => tower.id)
-                }
-                .width(690 * this.uiFactor)
-                .position({ x: 0, y: 110 * this.uiFactor })
-              }
-              .width(690 * this.uiFactor)
-              .height(850 * this.uiFactor)
+              // 2×3 卡片网格
+              ForEach(this.towerBookCards(group.series), (tower: TowerDefinition, index: number) => {
+                this.buildTowerBookCard(tower, towerBookCardRect(index % 3, Math.floor(index / 3)))
+              }, (tower: TowerDefinition) => `tower_book_${group.series}_${tower.id}`)
             }
-            .margin({ bottom: 24 * this.uiFactor })
-          }, (group: TowerBookGroup) => `tower_book_${group.series}`)
+            .width(UI_WIDTH * this.uiFactor)
+            .height(TOWER_BOOK_GROUP_PITCH * this.uiFactor)
+          }, (group: TowerBookGroup) => `tower_book_group_${group.series}`)
         }
-        .width(690 * this.uiFactor)
-        .padding({ top: 70 * this.uiFactor, bottom: 70 * this.uiFactor })
+        .width(UI_WIDTH * this.uiFactor)
+        .padding({ top: 203 * this.uiFactor, bottom: 60 * this.uiFactor })
       }
-      .width(690 * this.uiFactor)
+      .width(UI_WIDTH * this.uiFactor)
       .height(this.designHeight * this.uiFactor)
       .scrollBar(BarState.Off)
 
-      Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_close.png`))
-        .width(64 * this.uiFactor)
-        .height(64 * this.uiFactor)
-        .position({ x: 636 * this.uiFactor, y: 24 * this.uiFactor })
+      // 3. 顶栏（顶部锚定，长屏不居中偏移）
+      Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_back.png`))
+        .width(TOWER_BOOK_BACK.width * this.uiFactor)
+        .height(TOWER_BOOK_BACK.height * this.uiFactor)
+        .position({
+          x: TOWER_BOOK_BACK.x * this.uiFactor,
+          y: TOWER_BOOK_BACK.y * this.uiFactor,
+        })
         .onClick(() => this.toggleTowerBook())
+      this.buildTowerBookPill(
+        TOWER_BOOK_GEM_PILL, `${UI_ROOT}/ui/window/sign_in/sign_in_diamonds.png`, '40',
+      )
+      this.buildTowerBookGearPill()
     }
     .width(UI_WIDTH * this.uiFactor)
     .height(this.designHeight * this.uiFactor)
   }
+
+  /** 顶栏白色货币胶囊：左侧图标 + 右侧数量。 */
+  @Builder
+  private buildTowerBookPill(rect: UiRect, icon: string, value: string) {
+    Stack() {
+      Rect()
+        .width(rect.width * this.uiFactor)
+        .height(rect.height * this.uiFactor)
+        .fill('#EAF2F8')
+        .borderRadius((rect.height / 2) * this.uiFactor)
+        .border({ width: 2 * this.uiFactor, color: '#9FB9CC' })
+      Image($rawfile(icon))
+        .width(40 * this.uiFactor)
+        .height(40 * this.uiFactor)
+        .position({ x: 4 * this.uiFactor, y: 3 * this.uiFactor })
+      Text(value)
+        .fontSize(30 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#2B4F73')
+        .width((rect.width - 52) * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .position({ x: 50 * this.uiFactor, y: 7 * this.uiFactor })
+    }
+    .width(rect.width * this.uiFactor)
+    .height(rect.height * this.uiFactor)
+    .position({ x: rect.x * this.uiFactor, y: rect.y * this.uiFactor })
+  }
+
+  /** 顶栏齿轮计数胶囊（原版无独立图标素材，用同心圆近似齿轮）。 */
+  @Builder
+  private buildTowerBookGearPill() {
+    Stack() {
+      Rect()
+        .width(TOWER_BOOK_GEAR_PILL.width * this.uiFactor)
+        .height(TOWER_BOOK_GEAR_PILL.height * this.uiFactor)
+        .fill('#EAF2F8')
+        .borderRadius((TOWER_BOOK_GEAR_PILL.height / 2) * this.uiFactor)
+        .border({ width: 2 * this.uiFactor, color: '#9FB9CC' })
+      Circle()
+        .width(34 * this.uiFactor)
+        .height(34 * this.uiFactor)
+        .fill('#5B7C93')
+        .position({ x: 7 * this.uiFactor, y: 6 * this.uiFactor })
+      Circle()
+        .width(14 * this.uiFactor)
+        .height(14 * this.uiFactor)
+        .fill('#DCE6EE')
+        .position({ x: 17 * this.uiFactor, y: 16 * this.uiFactor })
+      Text('2309')
+        .fontSize(30 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#2B4F73')
+        .width((TOWER_BOOK_GEAR_PILL.width - 52) * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .position({ x: 50 * this.uiFactor, y: 7 * this.uiFactor })
+    }
+    .width(TOWER_BOOK_GEAR_PILL.width * this.uiFactor)
+    .height(TOWER_BOOK_GEAR_PILL.height * this.uiFactor)
+    .position({
+      x: TOWER_BOOK_GEAR_PILL.x * this.uiFactor,
+      y: TOWER_BOOK_GEAR_PILL.y * this.uiFactor,
+    })
+  }
+
+  /** 图鉴单张卡片：已拥有→浅色+金框；未拥有→按系列染色的暗卡。 */
+  @Builder
+  private buildTowerBookCard(tower: TowerDefinition, rect: UiRect) {
+    Stack() {
+      Rect()
+        .width(rect.width * this.uiFactor)
+        .height(rect.height * this.uiFactor)
+        .fill(this.towerBookOwned(tower) ? '#E9EFF5' : this.towerBookCardColor(tower))
+        .borderRadius(10 * this.uiFactor)
+        .border({
+          width: 3 * this.uiFactor,
+          color: this.towerBookOwned(tower) ? '#F2C94C' : '#7FA6C4',
+        })
+      Image($rawfile(tower.asset))
+        .width(240 * this.uiFactor)
+        .height(240 * this.uiFactor)
+        .objectFit(ImageFit.Contain)
+        .position({ x: -44 * this.uiFactor, y: -61 * this.uiFactor })
+      Text(tower.name)
+        .fontSize(22 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.towerBookOwned(tower) ? '#1B2A38' : '#D7E6F2')
+        .width(rect.width * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .position({ x: 0, y: (rect.height - 62) * this.uiFactor })
+      Rect()
+        .width((rect.width - 24) * this.uiFactor)
+        .height(30 * this.uiFactor)
+        .fill(this.towerBookOwned(tower) ? '#F7E7AE' : '#1C3A57')
+        .borderRadius(15 * this.uiFactor)
+        .position({ x: 12 * this.uiFactor, y: (rect.height - 36) * this.uiFactor })
+      Image($rawfile(`${UI_ROOT}/ui/window/upgrade/card_star.png`))
+        .width(28 * this.uiFactor)
+        .height(28 * this.uiFactor)
+        .position({ x: 18 * this.uiFactor, y: (rect.height - 35) * this.uiFactor })
+      Text(`${this.towerBookLevel(tower)}/${tower.maxLevel}`)
+        .fontSize(22 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.towerBookOwned(tower) ? '#7A4A00' : '#9FB4C4')
+        .position({ x: 50 * this.uiFactor, y: (rect.height - 34) * this.uiFactor })
+    }
+    .width(rect.width * this.uiFactor)
+    .height(rect.height * this.uiFactor)
+    .clip(true)
+    .position({ x: rect.x * this.uiFactor, y: rect.y * this.uiFactor })
+  }
+
+  private towerBookLevel(tower: TowerDefinition): number {
+    const placed = this.engine.towers.find((item) => item.definitionId === tower.id);
+    return placed ? placed.level : 0;
+  }
+
+  private towerBookOwned(tower: TowerDefinition): boolean {
+    return this.towerBookLevel(tower) > 0;
+  }
+
+  private towerBookCardColor(tower: TowerDefinition): string {
+    switch (tower.series) {
+      case 1:
+        return '#2E6FA8';
+      case 2:
+        return '#7A4A5A';
+      case 3:
+        return '#4E3E7A';
+      default:
+        return '#2F4C6E';
+    }
+  }
+
 
   @Builder
   private buildTowerPanel() {
