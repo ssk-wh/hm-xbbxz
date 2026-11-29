@@ -4,6 +4,7 @@ import { BattleTowerAnimation } from './towerAnimation';
 import { BattleTowerAnimationClock } from './towerAnimationClock';
 import { GameEngine, isTeleportSegment } from './engine';
 import { BattlePhase, Enemy, Point, Tower, TowerDefinition, VisualEffect } from './model';
+import { UI_ROOT } from '../ui/uiLayout';
 
 const TAU = Math.PI * 2;
 const TOWER_GUNSIGHT_TURN_SPEED = 2.5 * Math.PI;
@@ -168,7 +169,8 @@ export class BattleRenderer {
     this.context.clearRect(0, 0, this.viewportWidth, this.viewportHeight);
     this.context.fillStyle = '#101820';
     this.context.fillRect(0, 0, this.viewportWidth, this.viewportHeight);
-    this.scale = Math.min(this.viewportWidth / level.width, this.viewportHeight / level.height);
+    // 原版地图是全屏 3D 场景，UI 浮在上面 —— 所以按「铺满」而不是「等比留边」来投影。
+    this.scale = Math.max(this.viewportWidth / level.width, this.viewportHeight / level.height);
     this.offsetX = (this.viewportWidth - level.width * this.scale) / 2;
     this.offsetY = (this.viewportHeight - level.height * this.scale) / 2;
 
@@ -251,6 +253,12 @@ export class BattleRenderer {
     this.context.fillText('♜', end.x, end.y + 1);
   }
 
+  /**
+   * 绘制可放置格。
+   *
+   * 原版是**绿色菱形**（参考图 `8a3e144c...jpg` / `25538b70...jpg`），
+   * 已放炮塔的格子不再画菱形；选中了建造目标时菱形高亮成黄色。
+   */
   private drawSlots(engine: GameEngine): void {
     const selectedBuild = engine.selectedBuild;
     for (const slot of engine.level.slots) {
@@ -260,22 +268,21 @@ export class BattleRenderer {
       if (selectedBuild) {
         this.drawRange(slot.x, slot.y, selectedBuild.range, selectedBuild);
       }
+      const half = 30;
       this.context.beginPath();
-      this.context.arc(slot.x, slot.y, 25, 0, TAU);
-      this.context.fillStyle = 'rgba(8,20,18,0.55)';
+      this.context.moveTo(slot.x, slot.y - half);
+      this.context.lineTo(slot.x + half, slot.y);
+      this.context.lineTo(slot.x, slot.y + half);
+      this.context.lineTo(slot.x - half, slot.y);
+      this.context.closePath();
+      this.context.fillStyle = selectedBuild
+        ? 'rgba(255,214,106,0.32)'
+        : 'rgba(96,214,110,0.30)';
       this.context.fill();
       this.context.lineWidth = 3;
       this.context.strokeStyle = selectedBuild
         ? '#ffd36a'
-        : 'rgba(255,255,255,0.35)';
-      this.context.stroke();
-      this.context.strokeStyle = '#ffffff';
-      this.context.lineWidth = 4;
-      this.context.beginPath();
-      this.context.moveTo(slot.x - 9, slot.y);
-      this.context.lineTo(slot.x + 9, slot.y);
-      this.context.moveTo(slot.x, slot.y - 9);
-      this.context.lineTo(slot.x, slot.y + 9);
+        : 'rgba(150,240,160,0.75)';
       this.context.stroke();
     }
 
@@ -332,12 +339,28 @@ export class BattleRenderer {
         continue;
       }
       this.drawTower(tower, slot.x, slot.y, definition);
-      this.context.fillStyle = '#ffffff';
-      this.context.font = 'bold 17px sans-serif';
-      this.context.textAlign = 'center';
-      this.context.textBaseline = 'middle';
-      this.context.fillText(`${tower.level}`, slot.x, slot.y + 34);
+      this.drawTowerLevelBadge(tower.level, slot.x, slot.y);
     }
+  }
+
+  /**
+   * 炮塔等级角标（`tower_lv_bg.png` 30×26 + 数字）。
+   * 原版挂在炮塔右下角，参考图 `73939c1e...jpg` 里能看到黄色炮塔带「4」。
+   */
+  private drawTowerLevelBadge(level: number, x: number, y: number): void {
+    const badge = this.assets.get(`${UI_ROOT}/ui/window/entrance/tower_lv_bg.png`);
+    const width = 30;
+    const height = 26;
+    const centerX = x + 22;
+    const centerY = y - 26;
+    if (badge) {
+      this.context.drawImage(badge, centerX - width / 2, centerY - height / 2, width, height);
+    }
+    this.context.fillStyle = '#ffffff';
+    this.context.font = 'bold 15px sans-serif';
+    this.context.textAlign = 'center';
+    this.context.textBaseline = 'middle';
+    this.context.fillText(`${level}`, centerX, centerY + 1);
   }
 
   private drawTower(tower: Tower, x: number, y: number, definition: TowerDefinition): void {

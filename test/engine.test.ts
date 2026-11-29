@@ -596,12 +596,25 @@ test('multiple waves return to preparation before the final victory', () => {
   engine.selectBuild('archer');
   engine.tapSlot('a');
   engine.startWave();
-  advance(engine, 12);
-  assert.equal(engine.phase, 'preparation');
-  assert.equal(engine.currentWaveNumber, 2);
-  assert.equal(engine.gold, 39);
-  assert.equal(engine.startWave(), true);
-  advance(engine, 12);
+  // 第一波打完回到准备阶段，倒计时随即自动开第二波 —— 所以整个流程里
+  // 会短暂经过 preparation，但最终一定会打完两波并胜利。
+  advance(engine, 24);
   assert.equal(engine.phase, 'victory');
+  assert.equal(engine.currentWaveNumber, 2);
   assert.equal(engine.gold, 53);
+});
+
+test('preparation counts down and starts the first wave on its own', () => {
+  const engine = new GameEngine(level, [tower], [enemy], []);
+  assert.equal(engine.phase, 'preparation');
+  assert.ok(engine.preparationCountdown > 0, 'countdown starts armed');
+
+  // 倒计时结束前不动。
+  advance(engine, 1);
+  assert.equal(engine.phase, 'preparation');
+
+  // 到点自动开波。
+  advance(engine, 6);
+  assert.equal(engine.phase, 'running');
+  assert.equal(engine.currentWaveNumber, 1);
 });

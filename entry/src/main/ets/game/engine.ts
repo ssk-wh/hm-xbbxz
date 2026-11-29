@@ -52,6 +52,8 @@ interface PathRoute {
 
 // Original viewport-exit markers project beyond 1000 units; normal recovered segments stay below 250.
 const TELEPORT_SEGMENT_LENGTH = 1000;
+/** 进场后的备战时间（秒）：原版没有「开始战斗」按钮，到点自动开波。 */
+const PREPARATION_SECONDS = 3;
 
 export interface AttackDamage {
   amount: number;
@@ -89,6 +91,7 @@ export class GameEngine {
   lives: number;
   waveIndex: number = -1;
   elapsed: number = 0;
+  preparationElapsed: number = 0;
   speed: number = 1;
   selectedSlotId: string = '';
   selectedBuildId: string = '';
@@ -355,6 +358,27 @@ export class GameEngine {
     return true;
   }
 
+  /**
+   * 准备阶段的倒计时（秒）。
+   *
+   * 原版没有「开始战斗」按钮 —— 敌人按 `prop_level.Enemys` 的批次自动涌来，
+   * 玩家是在战斗过程中边打边造塔。所以进关后先给一小段备战时间再自动开波。
+   */
+  get preparationCountdown(): number {
+    return Math.max(0, PREPARATION_SECONDS - this.preparationElapsed);
+  }
+
+  /** 推进准备阶段倒计时；归零后自动开波。 */
+  private updatePreparation(deltaSeconds: number): void {
+    if (this.phase !== 'preparation') {
+      return;
+    }
+    this.preparationElapsed += deltaSeconds;
+    if (this.preparationElapsed >= PREPARATION_SECONDS) {
+      this.startWave();
+    }
+  }
+
   togglePause(): void {
     if (this.phase === 'running') {
       this.phase = 'paused';
@@ -459,6 +483,10 @@ export class GameEngine {
   }
 
   update(deltaSeconds: number): void {
+    if (this.phase === 'preparation') {
+      this.updatePreparation(deltaSeconds);
+      return;
+    }
     if (this.phase !== 'running') {
       return;
     }
@@ -952,6 +980,8 @@ export class GameEngine {
       this.emit('victory', this.level.width / 2, this.level.height / 2, this.gold, '');
     } else {
       this.phase = 'preparation';
+      // 下一波重新给一段备战时间，让玩家补炮塔。
+      this.preparationElapsed = 0;
       this.emit('wave', 0, 0, this.waveIndex + 2, 'ready');
     }
   }

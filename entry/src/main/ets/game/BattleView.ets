@@ -17,7 +17,7 @@ import {
 } from './model';
 import { ProfileStore } from './storage';
 import { PlayerProfile } from './profile';
-import { levels } from './content';
+import { levels, chapters } from './content';
 import { BattleRenderer } from './renderer';
 import { UI_HEIGHT, UI_ROOT, UI_WIDTH, uiScale } from '../ui/uiLayout';
 
@@ -40,6 +40,27 @@ const SOUND_FILES: Map<string, string> = new Map([
  * 由 `entrance.prefab` 的 `Hint/Result/Pass|Fail` 反序列化得到：
  * `left = rect.x`，`top = 1334 - rect.y - rect.height`。
  */
+/** 炮塔槽栏中的一个格子。 */
+export interface BuildTrayEntry {
+  index: number;
+  towerId: string;
+  asset: string;
+  level: number;
+}
+
+/** 顶栏章节进度条上的一个关卡节点。 */
+export interface TopLevelNode {
+  levelNumber: number;
+  x: number;
+  art: string;
+  artWidth: number;
+  artHeight: number;
+  current: boolean;
+  passed: boolean;
+  showNumber: boolean;
+  unlocked: boolean;
+}
+
 interface ResultFrame {
   x: number;
   y: number;
@@ -239,6 +260,8 @@ export struct BattleView {
   @State dragging: boolean = false;
   @State resultHandled: boolean = false;
   @State resultAnim: ResultAnimation = RESULT_ANIM_START;
+  @State showBuildTray: boolean = true;
+  @State tip: string = '';
   @State uiFactor: number = 1;
   @State left: number = 0;
   @State top: number = 0;
@@ -306,6 +329,8 @@ export struct BattleView {
       paths.push(skill.asset);
     }
     paths.push(this.hero.asset);
+    // 炮塔等级角标（renderer 在 Canvas 上绘制，需要预加载成 ImageBitmap）。
+    paths.push(`${UI_ROOT}/ui/window/entrance/tower_lv_bg.png`);
     await this.assets?.load(paths.filter((path) => path.length > 0));
     if (this.disposed) {
       return;
@@ -348,11 +373,9 @@ export struct BattleView {
 
       Stack() {
         this.buildTopBar();
-        if (this.phase === 'preparation') {
-          this.buildPreparationBar();
-        }
-        if (this.phase === 'running' || this.phase === 'paused') {
-          this.buildSkillBar();
+        this.buildBottomBar();
+        if (this.showBuildTray) {
+          this.buildBuildTray();
         }
         if (this.selectedSlotId.length > 0 && !this.dragging) {
           this.buildTowerPanel();
@@ -362,6 +385,30 @@ export struct BattleView {
         }
         if (this.phase === 'victory' || this.phase === 'defeat') {
           this.buildResultOverlay();
+        }
+        if (this.tip.length > 0) {
+          Stack() {
+            Rect()
+              .width('100%')
+              .height('100%')
+              .fill('#00000000')
+            Text(this.tip)
+              .fontSize(24 * this.uiFactor)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#ffffff')
+              .padding({
+                left: 24 * this.uiFactor,
+                right: 24 * this.uiFactor,
+                top: 12 * this.uiFactor,
+                bottom: 12 * this.uiFactor,
+              })
+              .backgroundColor('#CC1B2430')
+              .borderRadius(10 * this.uiFactor)
+          }
+          .width(UI_WIDTH * this.uiFactor)
+          .height(UI_HEIGHT * this.uiFactor)
+          .alignContent(Alignment.Center)
+          .hitTestBehavior(HitTestMode.None)
         }
       }
       .width(UI_WIDTH * this.uiFactor)
@@ -373,184 +420,383 @@ export struct BattleView {
     .height('100%')
   }
 
+  /**
+   * 原版战斗顶栏（`entrance.prefab` 的 `Top/*`）。
+   *
+   * 结构：世界按钮 + 英雄头像 + **章节进度条**（关卡圆点链 + 当前关卡高亮 + Boss 图标）
+   *      + 破甲进度条 + 技能按钮 + 更多按钮。
+   *
+   * 顶栏 Rect（750×1334，左下角原点 → 这里用 LEFT-TOP，top = 1334 - y - h）：
+   * | 节点 | Rect |
+   * |---|---|
+   * | Level/Bg | 56.5, 198, 551×96 |
+   * | Level/Node/current | 282, 200, 100×88 |
+   * | Level/Node/bg/Normal | 299.5, 113, 65×66 |
+   * | Level/Node/Boss/Normal | 273.5, 93.2, 117×110 |
+   * | World | 4.5, 81, 136×130 |
+   * | Hero | 140.5, 149.4, 97×108 |
+   * | Skill | 580.5, 126, 109×114 |
+   * | More | 588, 139, 94×88 |
+   */
   @Builder
   private buildTopBar() {
     Stack() {
-      Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_back.png`))
-        .width(74 * this.uiFactor)
-        .height(74 * this.uiFactor)
-        .position({ x: 12 * this.uiFactor, y: 14 * this.uiFactor })
+      // 章节进度条底板
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_bg.png`))
+        .width(551 * this.uiFactor)
+        .height(96 * this.uiFactor)
+        .position({ x: 56.5 * this.uiFactor, y: 198 * this.uiFactor })
+
+      // 关卡圆点链：当前关 ±3 关，Boss 关用 Boss 图标，已通关用 level_bg_passed
+      ForEach(this.topLevelNodes(), (node: TopLevelNode, index: number) => {
+        Stack() {
+          if (node.passed) {
+            Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_bg_passed.png`))
+              .width(37 * this.uiFactor)
+              .height(22 * this.uiFactor)
+          }
+          Image($rawfile(`${UI_ROOT}/ui/window/entrance/${node.art}`))
+            .width(node.artWidth * this.uiFactor)
+            .height(node.artHeight * this.uiFactor)
+          if (node.current) {
+            Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_current.png`))
+              .width(100 * this.uiFactor)
+              .height(88 * this.uiFactor)
+          }
+          if (node.showNumber) {
+            Text(`${node.levelNumber}`)
+              .fontSize(26 * this.uiFactor)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(node.current ? '#ffffff' : '#f4e7b0')
+              .textShadow({ radius: 2 * this.uiFactor, color: '#3b2a10', offsetX: 0, offsetY: 1 * this.uiFactor })
+          }
+        }
+        .width(120 * this.uiFactor)
+        .height(96 * this.uiFactor)
+        .position({ x: node.x * this.uiFactor, y: 198 * this.uiFactor })
+        .onClick(() => this.onTopLevelTap(node))
+      }, (node: TopLevelNode) => `top_level_${node.levelNumber}`)
+
+      // 世界按钮
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_world.png`))
+        .width(136 * this.uiFactor)
+        .height(130 * this.uiFactor)
+        .position({ x: 4.5 * this.uiFactor, y: 81 * this.uiFactor })
         .onClick(() => router.back())
 
+      // 英雄头像
+      Image($rawfile(this.hero.asset))
+        .width(97 * this.uiFactor)
+        .height(108 * this.uiFactor)
+        .position({ x: 140.5 * this.uiFactor, y: 149.4 * this.uiFactor })
+        .objectFit(ImageFit.Contain)
+
+      // 破甲进度条
       Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/entrance/map_button_bg2.png`))
-          .width(150 * this.uiFactor)
-          .height(62 * this.uiFactor)
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/auto_bar.png`))
+          .width(460 * this.uiFactor)
+          .height(41 * this.uiFactor)
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/auto_bg.png`))
+          .width(460 * this.uiFactor)
+          .height(41 * this.uiFactor)
+      }
+      .width(460 * this.uiFactor)
+      .height(41 * this.uiFactor)
+      .position({ x: 147.9 * this.uiFactor, y: 183.4 * this.uiFactor })
+      .hitTestBehavior(HitTestMode.None)
+
+      // 技能按钮
+      Stack() {
+        Image($rawfile(`${UI_ROOT}/ui/window/skill/skill_button_bg_new.png`))
+          .width(109 * this.uiFactor)
+          .height(114 * this.uiFactor)
+        Image($rawfile(this.skills.length > 0 ? this.skills[0].asset : `${UI_ROOT}/ui/window/skill/skill_lightning_icon.png`))
+          .width(78 * this.uiFactor)
+          .height(78 * this.uiFactor)
+          .objectFit(ImageFit.Contain)
+      }
+      .width(109 * this.uiFactor)
+      .height(114 * this.uiFactor)
+      .position({ x: 580.5 * this.uiFactor, y: 126 * this.uiFactor })
+      .onClick(() => this.castFirstSkill())
+
+      // 更多按钮
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_more.png`))
+        .width(94 * this.uiFactor)
+        .height(88 * this.uiFactor)
+        .position({ x: 588 * this.uiFactor, y: 139 * this.uiFactor })
+        .onClick(() => this.togglePause())
+    }
+    .width(UI_WIDTH * this.uiFactor)
+    .height(300 * this.uiFactor)
+    .position({ x: 0, y: 0 })
+    .hitTestBehavior(HitTestMode.None)
+  }
+
+  /** 顶栏关卡圆点：当前关 ±3 关，Boss 关用 Boss 图标，已通关用 level_bg_passed。 */
+  private topLevelNodes(): TopLevelNode[] {
+    const current = this.level.originalLevelId ?? 1;
+    const nodes: TopLevelNode[] = [];
+    const start = Math.max(1, current - 3);
+    const end = current + 3;
+    const total = end - start + 1;
+    // 与原版一致：圆点沿 level_bg 底板均匀排布。
+    const spacing = total > 1 ? 92 : 0;
+    const firstX = 56.5 + (551 - 96) / 2 - spacing * (total - 1) / 2;
+    for (let level = start; level <= end; level++) {
+      const definition = levels.find((item: LevelDefinition) => (item.originalLevelId ?? 0) === level);
+      const isBoss = definition ? definition.bossLevel === true : false;
+      const isEndBoss = isBoss && level === this.currentChapterEndLevel();
+      const passed = level < current;
+      nodes.push({
+        levelNumber: level,
+        x: firstX + (level - start) * spacing,
+        art: passed
+          ? 'level_bg_passed.png'
+          : isEndBoss
+            ? 'level_end_boss.png'
+            : isBoss
+              ? 'level_normal_boss.png'
+              : 'level.png',
+        artWidth: passed ? 37 : isEndBoss ? 89 : isBoss ? 112 : 65,
+        artHeight: passed ? 22 : isEndBoss ? 84.5 : isBoss ? 110 : 66,
+        current: level === current,
+        passed: passed,
+        showNumber: !passed,
+        unlocked: level <= this.profile.unlockedLevel,
+      });
+    }
+    return nodes;
+  }
+
+  private currentChapterEndLevel(): number {
+    const chapter = this.level.chapter ?? 1;
+    const summary = chapters.find((item) => item.id === chapter);
+    return summary ? summary.endLevel : this.level.originalLevelId ?? 1;
+  }
+
+  private onTopLevelTap(node: TopLevelNode): void {
+    if (node.current || !node.unlocked) {
+      return;
+    }
+    const target = levels.find((item: LevelDefinition) => (item.originalLevelId ?? 0) === node.levelNumber);
+    if (target) {
+      router.replaceUrl({ url: 'pages/Battle', params: { levelId: target.id } });
+    }
+  }
+
+  private castFirstSkill(): void {
+    const skill = this.skills[0];
+    if (!skill) {
+      return;
+    }
+    this.engine.castSkill(skill.id);
+    this.syncUi();
+  }
+
+  /**
+   * 原版战斗底栏（`entrance.prefab` 的 `Bottom/Menu/*`）。
+   *
+   * Rect（750×1334，左下原点 → LEFT-TOP，top = 1334 - y - h）：
+   * | 节点 | Rect | 贴图 |
+   * |---|---|---|
+   * | Menu/BG | 25.5, 1185, 703×139 | `bottom_menu_bg.png` |
+   * | Upgrade | 12, 1161.5, 126×136 | `button_upgrade.png` |
+   * | Fury | 134, 1218, 154×101 | `button_furry.png` |
+   * | Construct | 251, 1211, 248×87 | `button_construct.png` |
+   * | Coins | 253, 1147, 244×59 | `coin_bg.png` |
+   * | Turbo | 462.5, 1218, 153×101 | `button_turbo.png` |
+   * | Shop | 612, 1161.5, 126×136 | `button_shop.png` |
+   */
+  @Builder
+  private buildBottomBar() {
+    Stack() {
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/bottom_menu_bg.png`))
+        .width(703 * this.uiFactor)
+        .height(139 * this.uiFactor)
+        .position({ x: 25.5 * this.uiFactor, y: 1185 * this.uiFactor })
+
+      // 炮塔（建造）
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_upgrade.png`))
+        .width(126 * this.uiFactor)
+        .height(136 * this.uiFactor)
+        .position({ x: 12 * this.uiFactor, y: 1161.5 * this.uiFactor })
+        .onClick(() => this.toggleBuildTray())
+
+      // 狂暴
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_furry.png`))
+        .width(154 * this.uiFactor)
+        .height(101 * this.uiFactor)
+        .position({ x: 134 * this.uiFactor, y: 1218 * this.uiFactor })
+        .onClick(() => this.castFury())
+
+      // 中央建造按钮 + 等级 + 金币
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_construct.png`))
+        .width(248 * this.uiFactor)
+        .height(87 * this.uiFactor)
+        .position({ x: 251 * this.uiFactor, y: 1211 * this.uiFactor })
+        .onClick(() => this.toggleBuildTray())
+
+      Stack() {
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/coin_bg.png`))
+          .width(244 * this.uiFactor)
+          .height(59 * this.uiFactor)
         Image($rawfile(`${UI_ROOT}/ui/window/entrance/icon_coin.png`))
-          .width(40 * this.uiFactor)
-          .height(40 * this.uiFactor)
-          .position({ x: 10 * this.uiFactor, y: 11 * this.uiFactor })
+          .width(38 * this.uiFactor)
+          .height(38 * this.uiFactor)
+          .position({ x: 24 * this.uiFactor, y: 10 * this.uiFactor })
         Text(`${this.gold}`)
-          .fontSize(28 * this.uiFactor)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#fff3b0')
-          .position({ x: 58 * this.uiFactor, y: 14 * this.uiFactor })
-          .textShadow({ radius: 3 * this.uiFactor, color: '#18344e', offsetX: 0, offsetY: 2 * this.uiFactor })
-      }
-      .width(150 * this.uiFactor)
-      .height(62 * this.uiFactor)
-      .position({ x: 96 * this.uiFactor, y: 20 * this.uiFactor })
-
-      Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/entrance/map_button_bg2.png`))
-          .width(150 * this.uiFactor)
-          .height(62 * this.uiFactor)
-        Image($rawfile(`${UI_ROOT}/ui/window/entrance/hp_red.png`))
-          .width(52 * this.uiFactor)
-          .height(22 * this.uiFactor)
-          .position({ x: 12 * this.uiFactor, y: 20 * this.uiFactor })
-        Text(`${this.lives}`)
-          .fontSize(28 * this.uiFactor)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#ffffff')
-          .position({ x: 70 * this.uiFactor, y: 14 * this.uiFactor })
-          .textShadow({ radius: 3 * this.uiFactor, color: '#18344e', offsetX: 0, offsetY: 2 * this.uiFactor })
-      }
-      .width(150 * this.uiFactor)
-      .height(62 * this.uiFactor)
-      .position({ x: 256 * this.uiFactor, y: 20 * this.uiFactor })
-
-      Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_normal_bg.png`))
-          .width(210 * this.uiFactor)
-          .height(62 * this.uiFactor)
-        Text(`${this.wave} / ${this.level.waves.length}`)
           .fontSize(27 * this.uiFactor)
           .fontWeight(FontWeight.Bold)
           .fontColor('#ffffff')
-          .offset({ y: 2 * this.uiFactor })
-          .textShadow({ radius: 3 * this.uiFactor, color: '#18344e', offsetX: 0, offsetY: 2 * this.uiFactor })
+          .position({ x: 68 * this.uiFactor, y: 12 * this.uiFactor })
+          .textShadow({ radius: 2 * this.uiFactor, color: '#5a3a00', offsetX: 0, offsetY: 1 * this.uiFactor })
       }
-      .width(210 * this.uiFactor)
-      .height(62 * this.uiFactor)
-      .position({ x: 416 * this.uiFactor, y: 20 * this.uiFactor })
+      .width(244 * this.uiFactor)
+      .height(59 * this.uiFactor)
+      .position({ x: 253 * this.uiFactor, y: 1147 * this.uiFactor })
+      .hitTestBehavior(HitTestMode.None)
 
+      // 倍速（原版 Turbo 位置）
       Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/entrance/map_button_bg2.png`))
-          .width(58 * this.uiFactor)
-          .height(58 * this.uiFactor)
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_turbo.png`))
+          .width(153 * this.uiFactor)
+          .height(101 * this.uiFactor)
         Text(`${this.speed}×`)
-          .fontSize(25 * this.uiFactor)
+          .fontSize(24 * this.uiFactor)
           .fontWeight(FontWeight.Bold)
           .fontColor('#fff3b0')
-      }
-      .width(58 * this.uiFactor)
-      .height(58 * this.uiFactor)
-      .position({ x: 632 * this.uiFactor, y: 22 * this.uiFactor })
-      .onClick(() => {
-        this.engine.setSpeed(this.speed === 1 ? 2 : 1);
-        this.syncUi();
-      })
-
-      Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_menu.png`))
-          .width(58 * this.uiFactor)
-          .height(58 * this.uiFactor)
-        Text('暂停')
-          .fontSize(16 * this.uiFactor)
-          .fontColor('#ffffff')
-          .offset({ y: 34 * this.uiFactor })
+          .offset({ y: 30 * this.uiFactor })
           .textShadow({ radius: 2 * this.uiFactor, color: '#173048', offsetX: 0, offsetY: 1 * this.uiFactor })
       }
-      .width(58 * this.uiFactor)
-      .height(58 * this.uiFactor)
-      .position({ x: 680 * this.uiFactor, y: 22 * this.uiFactor })
-      .opacity(this.phase === 'running' || this.phase === 'paused' ? 1 : 0.45)
-      .onClick(() => {
-        if (this.phase === 'running' || this.phase === 'paused') {
-          this.engine.togglePause();
-          this.syncUi();
-        }
-      })
+      .width(153 * this.uiFactor)
+      .height(101 * this.uiFactor)
+      .position({ x: 462.5 * this.uiFactor, y: 1218 * this.uiFactor })
+      .onClick(() => this.toggleSpeed())
+
+      // 商店
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop.png`))
+        .width(126 * this.uiFactor)
+        .height(136 * this.uiFactor)
+        .position({ x: 612 * this.uiFactor, y: 1161.5 * this.uiFactor })
+        .onClick(() => this.showTip('商店功能尚未开放'))
     }
     .width(UI_WIDTH * this.uiFactor)
-    .height(112 * this.uiFactor)
-    .position({ x: 0, y: 0 })
+    .height(200 * this.uiFactor)
+    .position({ x: 0, y: UI_HEIGHT * this.uiFactor - 200 * this.uiFactor })
   }
 
-  @Builder
-  private buildPreparationBar() {
-    Stack() {
-      Rect()
-        .width('100%')
-        .height('100%')
-        .fill('#D91A3042')
-      Text('选择炮塔')
-        .fontSize(20 * this.uiFactor)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#fff2b8')
-        .position({ x: 22 * this.uiFactor, y: 6 * this.uiFactor })
-        .textShadow({ radius: 3 * this.uiFactor, color: '#173048', offsetX: 0, offsetY: 2 * this.uiFactor })
+  private toggleSpeed(): void {
+    this.engine.setSpeed(this.speed === 1 ? 2 : 1);
+    this.syncUi();
+  }
 
-      Scroll() {
-        Row() {
-          ForEach(this.towerDefinitions, (item: TowerDefinition) => {
-            Stack() {
-              Image($rawfile(`${UI_ROOT}/ui/window/upgrade/tower_shadow.png`))
-                .width(86 * this.uiFactor)
-                .height(30 * this.uiFactor)
-                .offset({ y: 40 * this.uiFactor })
-              Image($rawfile(`${UI_ROOT}/ui/window/skill/skill_button_bg_new.png`))
-                .width(82 * this.uiFactor)
-                .height(82 * this.uiFactor)
-              Image($rawfile(item.asset))
-                .width(70 * this.uiFactor)
-                .height(70 * this.uiFactor)
-                .objectFit(ImageFit.Contain)
-              if (this.selectedBuildId === item.id) {
-                Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_actived.png`))
-                  .width(84 * this.uiFactor)
-                  .height(84 * this.uiFactor)
-              }
-            }
-            .width(94 * this.uiFactor)
-            .height(126 * this.uiFactor)
-            .margin({ right: 6 * this.uiFactor })
-            .onClick(() => {
-              this.engine.selectBuild(item.id);
-              this.syncUi();
-            })
-          }, (item: TowerDefinition) => item.id)
-        }
-        .padding({ top: 28 * this.uiFactor })
-      }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
-      .width(548 * this.uiFactor)
-      .height(160 * this.uiFactor)
-      .position({ x: 12 * this.uiFactor, y: 22 * this.uiFactor })
-
-      Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_yellow.png`))
-          .width(146 * this.uiFactor)
-          .height(68 * this.uiFactor)
-        Text('开始战斗')
-          .fontSize(25 * this.uiFactor)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#ffffff')
-          .textShadow({ radius: 3 * this.uiFactor, color: '#7c4800', offsetX: 0, offsetY: 2 * this.uiFactor })
-      }
-      .width(146 * this.uiFactor)
-      .height(68 * this.uiFactor)
-      .position({ x: 584 * this.uiFactor, y: 70 * this.uiFactor })
-      .onClick(() => {
-        this.engine.startWave();
-        this.syncUi();
-      })
+  private togglePause(): void {
+    if (this.phase === 'running' || this.phase === 'paused') {
+      this.engine.togglePause();
+      this.syncUi();
     }
+  }
+
+  private castFury(): void {
+    // 狂暴对应原版的全体攻击技能；没有可用技能时不消耗能量。
+    const skill = this.skills.find((item: SkillDefinition) => item.kind === 'damage');
+    if (skill) {
+      this.engine.castSkill(skill.id);
+      this.syncUi();
+    }
+  }
+
+  private toggleBuildTray(): void {
+    this.showBuildTray = !this.showBuildTray;
+    this.syncUi();
+  }
+
+  /** 轻量提示：原版用飘字，这里用居中 Toast 代替。 */
+  private showTip(message: string): void {
+    this.tip = message;
+    setTimeout(() => {
+      if (this.tip === message) {
+        this.tip = '';
+      }
+    }, 1800);
+  }
+
+  /**
+   * 原版**炮塔槽栏**：底栏上方一行，显示已上阵的 3 个炮塔槽 + 空槽。
+   *
+   * 参考图 `73939c1e...jpg`：地图底部有一排菱形炮塔槽（黄炮 3 / 蓝炮 1 / 紫炮 2 / 绿色空格），
+   * 槽位下方是底栏操作区。这里按同样的排布实现。
+   */
+  @Builder
+  private buildBuildTray() {
+    Row() {
+      ForEach(this.buildTrayEntries(), (entry: BuildTrayEntry, index: number) => {
+        Stack() {
+          Image($rawfile(`${UI_ROOT}/ui/window/upgrade/tower_shadow.png`))
+            .width(86 * this.uiFactor)
+            .height(30 * this.uiFactor)
+            .offset({ y: 34 * this.uiFactor })
+          if (entry.towerId.length > 0) {
+            Image($rawfile(entry.asset))
+              .width(70 * this.uiFactor)
+              .height(70 * this.uiFactor)
+              .objectFit(ImageFit.Contain)
+              .offset({ y: -4 * this.uiFactor })
+            if (entry.level > 0) {
+              Stack() {
+                Image($rawfile(`${UI_ROOT}/ui/window/entrance/tower_lv_bg.png`))
+                  .width(30 * this.uiFactor)
+                  .height(26 * this.uiFactor)
+                Text(`${entry.level}`)
+                  .fontSize(15 * this.uiFactor)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#ffffff')
+              }
+              .width(30 * this.uiFactor)
+              .height(26 * this.uiFactor)
+              .position({ x: 22 * this.uiFactor, y: 22 * this.uiFactor })
+            }
+          } else {
+            Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_actived.png`))
+              .width(84 * this.uiFactor)
+              .height(84 * this.uiFactor)
+          }
+        }
+        .width(94 * this.uiFactor)
+        .height(126 * this.uiFactor)
+        .margin({ right: 6 * this.uiFactor })
+        .onClick(() => {
+          if (entry.towerId.length > 0) {
+            this.engine.selectBuild(entry.towerId);
+          }
+          this.syncUi();
+        })
+      }, (entry: BuildTrayEntry) => `tray_${entry.index}`)
+    }
+    .padding({ left: 16 * this.uiFactor, right: 16 * this.uiFactor })
+    .height(130 * this.uiFactor)
     .width(UI_WIDTH * this.uiFactor)
-    .height(190 * this.uiFactor)
-    .position({ x: 0, y: UI_HEIGHT * this.uiFactor - 190 * this.uiFactor })
+    .position({ x: 0, y: UI_HEIGHT * this.uiFactor - 330 * this.uiFactor })
+  }
+
+  /** 炮塔槽栏内容：已上阵炮塔按槽位顺序排列，其余是空槽。 */
+  private buildTrayEntries(): BuildTrayEntry[] {
+    const entries: BuildTrayEntry[] = [];
+    const deployed = this.engine.towers.slice(0, 3);
+    for (let index = 0; index < 3; index++) {
+      const tower = deployed[index];
+      const definition = tower
+        ? this.towerDefinitions.find((item: TowerDefinition) => item.id === tower.definitionId)
+        : undefined;
+      entries.push({
+        index: index,
+        towerId: definition ? definition.id : '',
+        asset: definition ? definition.asset : '',
+        level: tower ? tower.level : 0,
+      });
+    }
+    return entries;
   }
 
   @Builder

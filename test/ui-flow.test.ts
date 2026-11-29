@@ -161,11 +161,10 @@ test('builds every battle HUD section from recovered artwork', () => {
     assert.ok(existsSync(`${RAW}/${UI_ROOT}/${asset}`), asset);
   }
   const battle = readFileSync('entry/src/main/ets/game/BattleView.ets', 'utf8');
-  for (const builder of ['buildTopBar', 'buildPreparationBar', 'buildSkillBar', 'buildTowerPanel', 'buildPauseOverlay', 'buildResultOverlay']) {
+  for (const builder of ['buildTopBar', 'buildBottomBar', 'buildBuildTray', 'buildTowerPanel', 'buildPauseOverlay', 'buildResultOverlay']) {
     assert.match(battle, new RegExp(`private ${builder}\\(\\)`));
   }
   assert.match(battle, /@State (?:private )?uiFactor: number/);
-  assert.match(battle, /engine[.]startWave\(\)/);
   assert.match(battle, /engine[.]castSkill\(skill[.]id\)/);
   assert.match(battle, /engine[.]sellSelected\(\)/);
   assert.match(battle, /skillEnergy \/ MAX_SKILL_ENERGY/);
@@ -174,6 +173,17 @@ test('builds every battle HUD section from recovered artwork', () => {
   assert.match(battle, /HitTestMode[.]Transparent/);
   assert.doesNotMatch(battle, /Button\('开始战斗'\)/);
   assert.doesNotMatch(battle, /[.]onClick\(\(\) => \{\s*(?:const|let|var)\s/);
+});
+
+test('starts the battle automatically like the original instead of waiting for a button', () => {
+  const engine = readFileSync('entry/src/main/ets/game/engine.ts', 'utf8');
+  // 原版没有「开始战斗」按钮：进关后倒计时结束自动开波。
+  assert.match(engine, /const PREPARATION_SECONDS = \d+/);
+  assert.match(engine, /private updatePreparation\(deltaSeconds: number\)/);
+  assert.match(engine, /this[.]preparationElapsed >= PREPARATION_SECONDS/);
+  assert.match(engine, /this[.]startWave\(\)/);
+  // 波次结束后回到准备阶段要重置倒计时。
+  assert.match(engine, /this[.]preparationElapsed = 0/);
 });
 
 test('scales the recovered 750 by 1334 canvas without distortion', () => {
