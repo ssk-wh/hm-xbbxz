@@ -402,19 +402,12 @@ struct Index {
         .width(110 * this.uiFactor)
         .height(120 * this.uiFactor)
         .position({ x: 350 * this.uiFactor, y: 1135 * this.uiFactor })
-
-      Rect()
-        .width(278 * this.uiFactor)
-        .height(174 * this.uiFactor)
-        .fill('#00000000')
-        .position({ x: 236 * this.uiFactor, y: 1160 * this.uiFactor })
-        .hitTestBehavior(HitTestMode.Default)
-        .onClick(() => this.startSelectedLevel())
     }
     .width(750 * this.uiFactor)
     .height(1334 * this.uiFactor)
     .position({ x: 0, y: 0 })
-    .onClick(() => {})
+    .hitTestBehavior(HitTestMode.Default)
+    .onClick(() => this.startSelectedLevel())
   }
 
   private heroAnimationImages(heroId: string): ImageFrameInfo[] {

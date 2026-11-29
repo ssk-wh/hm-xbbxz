@@ -42,7 +42,8 @@ test('shows the original first entrance guide and persists completion', () => {
   assert.match(entrance, /this[.]saveProfile\(\)/);
   assert.match(entrance, /重播新手引导/);
   assert.match(entrance, /Text\('指挥官，敌人已经靠近了，\\n快建造炮塔'\)/);
-  assert.match(entrance, /Rect\(\)[\s\S]*?[.]fill\('#00000000'\)[\s\S]*?[.]hitTestBehavior\(HitTestMode[.]Default\)[\s\S]*?[.]onClick\(\(\) => this[.]startSelectedLevel\(\)\)/);
+  assert.match(entrance, /private buildEntranceGuide\(\)[\s\S]*?[.]hitTestBehavior\(HitTestMode[.]Default\)[\s\S]*?[.]onClick\(\(\) => this[.]startSelectedLevel\(\)\)[\s\S]*?private heroAnimationImages/);
+  assert.doesNotMatch(entrance, /[.]onClick\(\(\) => \{\}\)/);
   for (const asset of ['bubble1.png', 'cricleshine.png', 'finger.png']) {
     const path = `${RAW}/${UI_ROOT}/ui/window/guide/${asset}`;
     assert.ok(existsSync(path), asset);
