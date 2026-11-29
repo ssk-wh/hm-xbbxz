@@ -111,7 +111,7 @@ node .agent/skills/hm-build-and-verify/scripts/push-hap.mjs --target=192.168.3.1
 默认发送 `entry/build/default/outputs/default/entry-default-unsigned.hap` 到 Hokit 收件目录。可用参数：
 
 - `--hap=<路径>`：其他 HAP。
-- `--name=<文件名.hap>`：设备端文件名；默认沿用本地文件名。重复构建建议用唯一名字，方便在文件选择器里认出最新包。
+- `--name=<文件名.hap>`：设备端文件名；默认沿用本地文件名。只改远端名字，本地文件仍按 `--hap` 读取；重复构建建议用唯一名字，方便在文件选择器里认出最新包。
 - `--hdc=<hdc路径>`：覆盖默认 hdc。
 - `--remote-dir=<目录>`：覆盖 Hokit 收件目录。
 - `--dry-run`：只打印将要执行的命令，不连设备。
@@ -134,19 +134,29 @@ cd entry/build/default/outputs/default
 wc -c entry/build/default/outputs/default/entry-default-unsigned.hap
 ```
 
-### 4.3 `hdc file send` 的目标目录语义（必须理解）
+### 4.3 `hdc file send` 的目标路径语义（必须理解）
 
-目标路径**必须已存在为目录或已有父目录**。如果目标不存在，hdc 会把目标当成目录名创建，并保留本地相对路径。例如从仓库根把 `entry/build/default/outputs/default/x.hap` 发到 `Download/x.hap`，可能在设备上得到：
+目标写「已存在父目录 + 目标文件名」的**完整文件路径**时，hdc 直接写文件，目标文件本身不必存在。实测（CLI 5.1.0.849）：
 
-```text
-Download/x.hap/entry/build/default/outputs/default/x.hap
+```bash
+# 可行：父目录 /data/local/tmp 存在，目标文件不存在
+"$HDC" -t 192.168.3.175:33865 file send a.txt /data/local/tmp/xbbxz_push_file_test.txt
+# 设备端得到普通文件 /data/local/tmp/xbbxz_push_file_test.txt
 ```
 
-正确做法：
+如果把目标写成一个**不存在的目录**（尤其带尾斜杠），hdc 可能创建目录并把本地相对路径带进去，或者直接报：
+
+```text
+[Fail]Error opening file: no such file or directory, path:/data/local/tmp/xbbxz_push_dir_test/a.txt
+```
+
+而且**这条失败命令的退出码仍然是 0**。所以不要用 `$?` 判断上传成功，必须回读设备端文件存在性与字节数；脚本已经这么做。
+
+本地参数如果带相对目录（例如从仓库根传 `entry/build/default/outputs/default/x.hap`），hdc 可能把整段相对路径带到目标目录下，形成 `receive/entry/build/...`。正确做法：
 
 1. `cd` 到 HAP 所在目录；
 2. 本地参数只给文件名；
-3. 远端给「已存在目录 + 目标文件名」的完整路径。
+3. 远端给「已存在父目录 + 目标文件名」的完整路径（脚本默认就是 `receive/<name>.hap`）。
 
 另外，shell 对 `Download` 根目录没有写权限，`cp` 过去会 `Permission denied`。不要改系统权限，也不要把 HAP 先推到别处再 `cp`；直接用 hdc 推进 Hokit 的 `webtransfer/receive/`。
 

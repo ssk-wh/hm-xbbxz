@@ -57,6 +57,8 @@ git diff --check
 
 执行 APK 静态分析、资源恢复、玩法校准或 CI 验证前，先使用项目技能 `/xbbxz-offline-port`。技能位于 `.agent/skills/xbbxz-offline-port/`。
 
+构建 HAP、上传真机、Hokit 自动签名安装，或要跑真机截图/布局验证时，使用 `/hm-build-and-verify`（`.agent/skills/hm-build-and-verify/`）；命令、hdc 保活与实测坑见其 `references/pipeline.md`。
+
 ## 文档与规格边界（硬规则）
 
 - **规格回答「做成什么样」**：玩家可观察的行为、规则、交互与验收场景，写在 `openspec/specs/<capability>/spec.md`；一次行为变更先在 `openspec/changes/<change-id>/` 提案，验收后合并归档。
