@@ -45,6 +45,18 @@ test('starts directly without the entrance guide or a start-level button', () =>
   assert.match(entrance, /levelProgressWidth/);
 });
 
+test('device smoke drives the live UI instead of the removed preparation page', () => {
+  const smoke = readFileSync('scripts/verify-offline.mjs', 'utf8');
+  // 原版没有独立准备页与「开始第 N 关」按钮，脚本不能再靠点它们推进。
+  assert.doesNotMatch(smoke, /clickText\([^)]*'开始第'/);
+  assert.doesNotMatch(smoke, /clickText\([^)]*'开始战斗'/);
+  assert.doesNotMatch(smoke, /clickText\([^)]*'选择炮塔'/);
+  assert.match(smoke, /clickText\(entrance, 'LV\.1'\)/);
+  assert.match(smoke, /hasNodeType\(battle\.tree, 'Canvas'\)/);
+  // 引导必须本地驱动且重启不重播：脚本保留这条守卫。
+  assert.match(smoke, /指挥官，敌人已经靠近了/);
+});
+
 test('uses recovered world map node geometry and chapter artwork', () => {
   assert.equal(WORLD_NODES.length, 16);
   assert.deepEqual(WORLD_NODES[0], { x: -62.8, y: -396 });

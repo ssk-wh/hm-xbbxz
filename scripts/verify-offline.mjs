@@ -318,6 +318,7 @@ function runDeviceSmoke() {
         layout,
         ...dimensions,
         text: accessibilityText(parsedLayout),
+        tree: parsedLayout,
       };
     }
 
@@ -351,42 +352,59 @@ function runDeviceSmoke() {
       return hit;
     }
 
+    const hasNodeType = (node, type) => {
+      if (!node || typeof node !== 'object') {
+        return false;
+      }
+      if (node.attributes && node.attributes.type === type) {
+        return true;
+      }
+      return Object.values(node).some((child) => hasNodeType(child, type));
+    };
+
+    // 原版首屏就是「主菜单 + 战斗 HUD」合体界面：没有独立准备页、没有服务器下发引导。
     const entrance = capture('01-entrance');
-    const guideObserved = entrance.text.includes('指挥官，敌人已经靠近了');
-    const startObserved = entrance.text.includes('开始第');
-    if (!guideObserved && !startObserved) {
-      throw new Error('Entrance rendered without either the first guide or the start-level label.');
+    for (const label of ['世界', '炮塔', '商店', 'LV.1']) {
+      if (!entrance.text.includes(label)) {
+        throw new Error(`Main menu is missing the original label "${label}".`);
+      }
     }
-    clickText(entrance, '开始第');
-    wait(1800);
-    const preparation = capture('02-battle-preparation');
-    if (!preparation.text.includes('开始战斗') || !preparation.text.includes('选择炮塔')) {
-      throw new Error('Construct entry did not open the battle preparation screen.');
-    }
-    clickText(preparation, '开始战斗');
-    wait(1800);
-    const running = capture('03-battle-running');
-    if (!running.text.includes('暂停') || running.text.includes('开始战斗')) {
-      throw new Error('Battle did not enter the running state after Start Battle was clicked.');
+    if (entrance.text.includes('开始战斗') || entrance.text.includes('选择炮塔')) {
+      throw new Error('Main menu still shows the removed standalone preparation page.');
     }
 
+    // 点底栏中央的「LV.1」建造按钮即开战（原版点关卡节点后直接进战斗）。
+    clickText(entrance, 'LV.1');
+    wait(2200);
+    const battle = capture('02-battle-running');
+    if (!hasNodeType(battle.tree, 'Canvas')) {
+      throw new Error('Battle screen was not entered: no Canvas surface was found.');
+    }
+    for (const label of ['炮塔', '商店', '攻击x2', '收益x2']) {
+      if (!battle.text.includes(label)) {
+        throw new Error(`Battle HUD is missing the bottom bar label "${label}".`);
+      }
+    }
+    if (battle.text.includes('战斗暂停')) {
+      throw new Error('Battle HUD opened in a paused state.');
+    }
+
+    // 引导必须本地驱动且不重复：重启后直接回到主菜单，不能再弹引导。
     stopBoundUiTestDaemon();
     hdcRun(['shell', 'aa', 'force-stop', bundleName]);
     startApp();
-    wait(1800);
+    wait(2000);
     bindUiTestDaemon();
-    const relaunched = capture('04-entrance-relaunch');
-    if (!relaunched.text.includes('开始第') || relaunched.text.includes('指挥官，敌人已经靠近了')) {
-      throw new Error('Guide completion was not persisted across relaunch.');
+    const relaunched = capture('03-menu-relaunch');
+    if (!relaunched.text.includes('世界') || relaunched.text.includes('指挥官，敌人已经靠近了')) {
+      throw new Error('Relaunch did not return to the main menu or replayed the remote guide.');
     }
 
     return {
       device,
       installSkipped: has('skip-install'),
-      guideObserved,
-      screenshots: [entrance.jpeg, preparation.jpeg, running.jpeg, relaunched.jpeg],
-      layouts: [entrance.layout, preparation.layout, running.layout, relaunched.layout],
-      persistenceVerified: true,
+      screenshots: [entrance.jpeg, battle.jpeg, relaunched.jpeg],
+      layouts: [entrance.layout, battle.layout, relaunched.layout],
       visualReviewRequired: true,
     };
   } finally {
