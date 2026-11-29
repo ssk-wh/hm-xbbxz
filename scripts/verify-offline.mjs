@@ -233,11 +233,15 @@ function runDeviceSmoke() {
   }
   const device = target || connected[0];
 
-  const install = hdcRun(['install', '-r', hdcLocalPath(hap)]);
-  const installOutput = outputOf(install);
-  writeFileSync(resolve(outputDir, 'install.txt'), `${installOutput}\n`);
-  if (/\[Fail\]|msg:error|error:|failed to install|code:\d+\s+error/i.test(installOutput) || !/AppMod finish/i.test(installOutput)) {
-    throw new Error(`HAP installation failed:\n${installOutput}`);
+  if (has('skip-install')) {
+    writeFileSync(resolve(outputDir, 'install.txt'), 'Skipped HDC installation; testing the app already installed on the device.\n');
+  } else {
+    const install = hdcRun(['install', '-r', hdcLocalPath(hap)]);
+    const installOutput = outputOf(install);
+    writeFileSync(resolve(outputDir, 'install.txt'), `${installOutput}\n`);
+    if (/\[Fail\]|msg:error|error:|failed to install|code:\d+\s+error/i.test(installOutput) || !/AppMod finish/i.test(installOutput)) {
+      throw new Error(`HAP installation failed:\n${installOutput}`);
+    }
   }
 
   function startApp() {
@@ -248,76 +252,120 @@ function runDeviceSmoke() {
     }
   }
 
-  startApp();
-  wait(1800);
+  let boundToken = '';
 
-  const remoteBase = '/data/local/tmp/xbbxz-offline-verify';
-  hdcRun(['shell', 'mkdir', '-p', remoteBase]);
+  function uiTestDaemons() {
+    return outputOf(hdcRun(['shell', 'ps', '-ef'])).split(/\r?\n/)
+      .filter((line) => line.includes('uitest start-daemon'));
+  }
 
-  function capture(label) {
-    const remoteJpeg = `${remoteBase}/${label}.jpeg`;
-    const remoteLayout = `${remoteBase}/${label}.json`;
-    hdcRun(['shell', 'snapshot_display', '-f', remoteJpeg]);
-    hdcRun(['shell', 'uitest', 'dumpLayout', '-p', remoteLayout]);
-    const jpeg = resolve(outputDir, `${label}.jpeg`);
-    const layout = resolve(outputDir, `${label}.json`);
-    hdcRun(['file', 'recv', remoteJpeg, hdcLocalPath(jpeg)]);
-    hdcRun(['file', 'recv', remoteLayout, hdcLocalPath(layout)]);
-    if (!existsSync(jpeg) || !existsSync(layout)) {
-      throw new Error(`Device capture failed for ${label}.`);
+  function stopBoundUiTestDaemon() {
+    if (boundToken === '') {
+      return;
     }
-    const dimensions = jpegSize(readFileSync(jpeg));
-    const parsedLayout = JSON.parse(readFileSync(layout, 'utf8'));
+    for (const line of uiTestDaemons().filter((item) => item.includes(boundToken))) {
+      const pid = line.trim().split(/\s+/)[1];
+      if (/^\d+$/.test(pid)) {
+        hdcRun(['shell', 'kill', '-9', pid]);
+      }
+    }
+    boundToken = '';
+  }
+
+  function bindUiTestDaemon() {
+    const existing = uiTestDaemons();
+    const foreign = existing.find((line) => !line.includes(bundleName));
+    if (foreign) {
+      throw new Error(`A uitest daemon is already bound to another app (${foreign.trim()}). Stop that UI test session before running this smoke test.`);
+    }
+    stopBoundUiTestDaemon();
+    const pid = outputOf(hdcRun(['shell', 'pidof', bundleName]));
+    const uid = outputOf(hdcRun(['shell', 'stat', '-c', '%u', `/proc/${pid}`]));
+    if (!/^\d+$/.test(pid) || !/^\d+$/.test(uid)) {
+      throw new Error(`Could not bind uitest to ${bundleName}; pid=${pid}, uid=${uid}.`);
+    }
+    boundToken = `${bundleName}@${pid}@${uid}@1`;
+    hdcRun(['shell', 'uitest', 'start-daemon', boundToken]);
+  }
+
+  try {
+    startApp();
+    wait(1800);
+    bindUiTestDaemon();
+
+    const remoteBase = '/data/local/tmp/xbbxz-offline-verify';
+    hdcRun(['shell', 'mkdir', '-p', remoteBase]);
+
+    function capture(label) {
+      const remoteJpeg = `${remoteBase}/${label}.jpeg`;
+      const remoteLayout = `${remoteBase}/${label}.json`;
+      hdcRun(['shell', 'snapshot_display', '-f', remoteJpeg]);
+      hdcRun(['shell', 'uitest', 'dumpLayout', '-p', remoteLayout]);
+      const jpeg = resolve(outputDir, `${label}.jpeg`);
+      const layout = resolve(outputDir, `${label}.json`);
+      hdcRun(['file', 'recv', remoteJpeg, hdcLocalPath(jpeg)]);
+      hdcRun(['file', 'recv', remoteLayout, hdcLocalPath(layout)]);
+      if (!existsSync(jpeg) || !existsSync(layout)) {
+        throw new Error(`Device capture failed for ${label}.`);
+      }
+      const dimensions = jpegSize(readFileSync(jpeg));
+      const parsedLayout = JSON.parse(readFileSync(layout, 'utf8'));
+      return {
+        jpeg,
+        layout,
+        ...dimensions,
+        text: accessibilityText(parsedLayout),
+      };
+    }
+
+    function clickLogical(captureResult, x, y) {
+      const scale = Math.min(captureResult.width / 750, captureResult.height / 1334);
+      const left = (captureResult.width - 750 * scale) / 2;
+      const top = (captureResult.height - 1334 * scale) / 2;
+      hdcRun(['shell', 'uitest', 'uiInput', 'click', String(Math.round(left + x * scale)), String(Math.round(top + y * scale)), '0']);
+    }
+
+    const entrance = capture('01-entrance');
+    const guideObserved = entrance.text.includes('指挥官，敌人已经靠近了');
+    const startObserved = entrance.text.includes('开始第');
+    if (!guideObserved && !startObserved) {
+      throw new Error('Entrance rendered without either the first guide or the start-level label.');
+    }
+    clickLogical(entrance, 375, 1251);
+    wait(1800);
+    const preparation = capture('02-battle-preparation');
+    if (!preparation.text.includes('开始战斗') || !preparation.text.includes('选择炮塔')) {
+      throw new Error('Construct entry did not open the battle preparation screen.');
+    }
+    clickLogical(preparation, 657, 1248);
+    wait(1800);
+    const running = capture('03-battle-running');
+    if (!running.text.includes('暂停') || running.text.includes('开始战斗')) {
+      throw new Error('Battle did not enter the running state after Start Battle was clicked.');
+    }
+
+    stopBoundUiTestDaemon();
+    hdcRun(['shell', 'aa', 'force-stop', bundleName]);
+    startApp();
+    wait(1800);
+    bindUiTestDaemon();
+    const relaunched = capture('04-entrance-relaunch');
+    if (!relaunched.text.includes('开始第') || relaunched.text.includes('指挥官，敌人已经靠近了')) {
+      throw new Error('Guide completion was not persisted across relaunch.');
+    }
+
     return {
-      jpeg,
-      layout,
-      ...dimensions,
-      text: accessibilityText(parsedLayout),
+      device,
+      installSkipped: has('skip-install'),
+      guideObserved,
+      screenshots: [entrance.jpeg, preparation.jpeg, running.jpeg, relaunched.jpeg],
+      layouts: [entrance.layout, preparation.layout, running.layout, relaunched.layout],
+      persistenceVerified: true,
+      visualReviewRequired: true,
     };
+  } finally {
+    stopBoundUiTestDaemon();
   }
-
-  function clickLogical(captureResult, x, y) {
-    const scale = Math.min(captureResult.width / 750, captureResult.height / 1334);
-    const left = (captureResult.width - 750 * scale) / 2;
-    const top = (captureResult.height - 1334 * scale) / 2;
-    hdcRun(['shell', 'uitest', 'input', 'click', String(Math.round(left + x * scale)), String(Math.round(top + y * scale))]);
-  }
-
-  const entrance = capture('01-entrance');
-  const guideObserved = entrance.text.includes('指挥官，敌人已经靠近了');
-  const startObserved = entrance.text.includes('开始第');
-  if (!guideObserved && !startObserved) {
-    throw new Error('Entrance rendered without either the first guide or the start-level label.');
-  }
-  clickLogical(entrance, 375, 1251);
-  wait(1800);
-  const preparation = capture('02-battle-preparation');
-  if (!preparation.text.includes('开始战斗') || !preparation.text.includes('选择炮塔')) {
-    throw new Error('Construct entry did not open the battle preparation screen.');
-  }
-  clickLogical(preparation, 657, 1248);
-  wait(1800);
-  const running = capture('03-battle-running');
-  if (!running.text.includes('暂停') || running.text.includes('开始战斗')) {
-    throw new Error('Battle did not enter the running state after Start Battle was clicked.');
-  }
-
-  hdcRun(['shell', 'aa', 'force-stop', bundleName]);
-  startApp();
-  wait(1800);
-  const relaunched = capture('04-entrance-relaunch');
-  if (!relaunched.text.includes('开始第') || relaunched.text.includes('指挥官，敌人已经靠近了')) {
-    throw new Error('Guide completion was not persisted across relaunch.');
-  }
-
-  return {
-    device,
-    guideObserved,
-    screenshots: [entrance.jpeg, preparation.jpeg, running.jpeg, relaunched.jpeg],
-    layouts: [entrance.layout, preparation.layout, running.layout, relaunched.layout],
-    persistenceVerified: true,
-    visualReviewRequired: true,
-  };
 }
 
 try {

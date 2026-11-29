@@ -26,7 +26,7 @@ description: 将小兵别嚣张新版 APK 静态复刻为 HarmonyOS NEXT 离线 
 2. 区分“已证实原值”“等比例换算”和“暂定回退”；不要把暂定值写成原版事实。
 3. 修改生成数据时先改 `.tmp` 生成器，再重新生成 `entry/src/main/ets/game/originalData.ts`，核对数量与差异。
 4. 玩法改动补充 `test/*.test.ts`；资源改动检查所有 `rawfile` 引用是否存在。
-5. 运行 `npm test` 和 `git diff --check`；需要验证产物时运行 `npm run verify:offline`，有 USB 或无线真机时运行 `npm run verify:device`。无线设备先执行 `hdc tconn <IP:port>`；仅安装手机信任的合法 HarmonyOS 签名 HAP，检查安装输出而不能只信任退出码。通过后按步骤立即提交。
+5. 运行 `npm test` 和 `git diff --check`；需要验证产物时运行 `npm run verify:offline`，有 USB 或无线真机时运行 `npm run verify:device`。无线设备先执行 `hdc tconn <IP:port>`；仅安装手机信任的合法 HarmonyOS 签名 HAP，检查安装输出而不能只信任退出码。Hokit 可自动签名安装：WebTransfer 上传 HAP 并移动到 `/phone`，重开 Hokit 后连接最近设备并保存，再从签名页选择下载目录中的 HAP 执行；随后用 `--skip-install` 验证已安装应用。若 `uitest` 被其他应用占用或报 `29201`，先停止对应测试会话；不得把注入失败误判为应用点击故障。通过后按步骤立即提交。
 6. 推送后用完整 SHA 查询 CI；失败时读取真实 ArkTS 诊断，不用猜测绕过错误。
 7. 构建成功后归档公开 run 元数据；artifact 需要登录时说明限制，不绕过认证。
 8. 离线验证脚本使用仓库内 `tsx`/`adm-zip`，不请求网络；`verify:offline` 只证明测试、构建和 HAP 结构，`verify:device` 才执行安装、点击、JPEG 截图和引导持久化检查。启动 Ability 使用 `EntryAbility`；无设备或签名不受信任时不得声称功能或视觉验证通过。
