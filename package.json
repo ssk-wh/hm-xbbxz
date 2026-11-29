@@ -12,7 +12,9 @@
   "scripts": {
     "test": "tsx --test test/*.test.ts",
     "verify:offline": "node scripts/verify-offline.mjs --build",
-    "verify:device": "node scripts/verify-offline.mjs --build --device"
+    "verify:device": "node scripts/verify-offline.mjs --build --device",
+    "plans:lint": "node scripts/plans-lint.mjs",
+    "plans:archive": "node scripts/plans-archive.mjs"
   },
   "devDependencies": {
     "adm-zip": "^0.6.1",
