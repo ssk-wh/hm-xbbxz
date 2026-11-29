@@ -34,7 +34,7 @@ git diff --check
 - 联网时先执行一次 `npm ci` 预备 `tsx` 与 `adm-zip`；完成后本地验证不访问网络，离线恢复依赖时使用 `npm ci --offline`。
 - `npm run verify:offline` 依次执行全部回归测试、Windows 本地 HAP 构建、HAP ZIP 结构校验（引导资源、40 套炮塔清单、无 INTERNET 权限），报告写入仓库外 `..\preview\offline-verify\<时间戳>`。
 - `npm run verify:device` 在离线验证基础上通过 USB 或无线 `hdc` 安装并启动 HAP，自动点击引导/出战/开始战斗，抓取 JPEG 截图与布局，并验证重启后引导不重复。无线连接使用 `hdc tconn <IP:port>`；手机不需要联网，但必须开启调试，且 HAP 必须使用该手机信任的合法 HarmonyOS 签名。多设备时追加 `--target=<connect-key>`，自定义 HAP 或 hdc 路径使用 `--hap=<path>`、`--device=<hdc路径>`。安装命令退出码为 0 时仍须检查输出中的错误与 `AppMod finish`。经 Hokit 自动签名安装后，可追加 `--skip-install` 仅验证手机现有应用。
-- OpenHarmony 社区调试证书链在测试手机 HBN-AL00 上直接安装返回 `9568257 fail to verify pkcs7 file`；不得绕过签名信任。可用 Hokit 自动签名：先通过 WebTransfer 上传 HAP 并移动到 `/phone`（对应下载目录），然后强制停止并重开 Hokit，依次选择设备、右上角连接、最近连接、连接并保存，再到签名页选择文件、下载目录中的 HAP、执行。
+- OpenHarmony 社区调试证书链在测试手机 HBN-AL00 上直接安装返回 `9568257 fail to verify pkcs7 file`；不得绕过签名信任。可用 Hokit 自动签名：先通过 WebTransfer 上传 HAP 并移动到 `/phone`（对应下载目录），然后强制停止并重开 Hokit，依次选择设备、右上角连接、最近连接、连接并保存，再到签名页选择文件、下载目录中的 HAP、执行。上传与移动可使用 `.qoder/skills/xbbxz-offline-port/scripts/hokit-upload.mjs --hokit=http://<手机IP>:53318 --name=<唯一文件名.hap>`；脚本不签名、不安装、不覆盖同名文件，完整流程见 skill 的 `references/verification.md`。
 - 真机 `uitest` 可能被其他应用的测试守护进程占用，或出现 `29201 operation not permitted`、`Touch test result is empty`。脚本会拒绝接管其他应用的 daemon，并清理仅绑定本应用的 daemon；出现注入失败时先停止对应测试会话，不得把截图/布局通过误判为点击成功。
 - 无设备时 `verify:offline` 只能证明测试、构建和包结构通过，不能表述为运行时或视觉等价；实机/模拟器视觉验证仍须单独完成。
 - 推送到 `main` 触发 `.github/workflows/build.yml`。使用提交的完整 SHA 查询 run，不猜短 SHA。
