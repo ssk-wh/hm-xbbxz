@@ -60,6 +60,10 @@ git diff --check
 - 将公开 run 元数据归档到仓库外 `D:\my_projects\xbbxz\preview\run-<id>`。
 - GitHub artifact 下载若要求登录，明确说明限制，不绕过认证。
 - 实机或模拟器视觉验证优先；无法验证时明确说明，不能把编译通过说成视觉一致。
+- 本地模拟器（DevEco Studio Local Emulator）是实机之外的验证入口；本机当前**未安装** DevEco Studio、Hyper-V 未启用，卡点与解除步骤见 `.agent/skills/hm-build-and-verify/references/emulator.md`，不要凭文档假定模拟器已经可用。
+- 模拟器可用后优先用于快速查看首屏与界面回归；无线调试、Hokit 签名、性能与真实设备行为仍以真机为准。模拟器 connect key 形如 `127.0.0.1:<port>`，与真机 `192.168.3.175:33865` 同时在线时每条 hdc 命令都要带 `-t`，安装/清数据绝不能落到真机。
+- 模拟器验证复用同一条脚本：`npm run verify:device -- --target=<模拟器 connect key>`，DevEco 已装好包时追加 `--skip-install`；模拟器分辨率与真机不同，点击一律按布局文本定位，不写死坐标。
+- 安装 DevEco Studio、启用 Hyper-V（需重启，且与 Android 模拟器的 AEHD 互斥）、下载模拟器镜像（需华为账号）均需用户授权；不得擅自启用签名配置或改写 `build-profile.json5`。
 
 ## 复用技能
 
