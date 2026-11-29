@@ -339,8 +339,10 @@ export struct BattleView {
       paths.push(skill.asset);
     }
     paths.push(this.hero.asset);
-    // 炮塔等级角标（renderer 在 Canvas 上绘制，需要预加载成 ImageBitmap）。
+    // Canvas 绘制的浮动层素材：等级角标、暴击星爆、升级星级（renderer 没有 $rawfile 能力）。
     paths.push(`${UI_ROOT}/ui/window/entrance/tower_lv_bg.png`);
+    paths.push(`${UI_ROOT}/ui/window/entrance/critical.png`);
+    paths.push(`${UI_ROOT}/ui/window/upgrade/card_star.png`);
     await this.assets?.load(paths.filter((path) => path.length > 0));
     if (this.disposed) {
       return;

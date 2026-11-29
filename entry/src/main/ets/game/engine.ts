@@ -54,6 +54,14 @@ interface PathRoute {
 const TELEPORT_SEGMENT_LENGTH = 1000;
 /** 进场后的备战时间（秒）：原版没有「开始战斗」按钮，到点自动开波。 */
 const PREPARATION_SECONDS = 3;
+/** 浮动层时长（秒），对齐原版 combat.prefab 的 Dmg / Crt / star_up 动画。 */
+const DAMAGE_EFFECT_SECONDS = 0.75;
+const CRITICAL_EFFECT_SECONDS = 0.45;
+const STAR_EFFECT_SECONDS = 0.7;
+/** 血条缺省高度：原版未见 HPHeight 字段时按模型 scale 推算。 */
+const DEFAULT_HP_HEIGHT = 33;
+/** 伤害数字比血条再高一点，避免互相遮挡。 */
+const DAMAGE_OFFSET_Y = 14;
 
 export interface AttackDamage {
   amount: number;
@@ -301,6 +309,7 @@ export class GameEngine {
       this.towers = this.towers.filter((item) => item.slotId !== sourceSlotId);
       this.selectedSlotId = targetSlotId;
       this.addEffect('merge', targetSlot.x, targetSlot.y, 58, 0.45);
+      this.addEffect('star', targetSlot.x, targetSlot.y, 46, STAR_EFFECT_SECONDS, `${target.level}`);
       this.emit('merge', targetSlot.x, targetSlot.y, target.level, target.definitionId);
       return true;
     }
@@ -457,7 +466,8 @@ export class GameEngine {
         amount = Math.floor(enemy.maxHp * rate);
       }
       if (amount > 0) {
-        this.damageEnemy(enemy, amount);
+        const applied = this.damageEnemy(enemy, amount);
+        this.addDamageNumber(enemy, applied, false);
       }
       if (enemy.alive && definition.kind === 'stun') {
         enemy.stunRemaining = Math.max(enemy.stunRemaining, definition.duration);
@@ -871,7 +881,9 @@ export class GameEngine {
         projectile.critBonus,
         this.randomSource,
       );
-      totalDamage += this.damageEnemy(enemy, attack.amount);
+      const applied = this.damageEnemy(enemy, attack.amount);
+      totalDamage += applied;
+      this.addDamageNumber(enemy, applied, attack.critical);
       if (enemy.alive) {
         this.applyAttackEffects(
           enemy,
@@ -993,6 +1005,7 @@ export class GameEngine {
     radius: number,
     duration: number,
     text: string = '',
+    critical: boolean = false,
   ): void {
     this.effects.push({
       id: this.nextEffectId++,
@@ -1003,7 +1016,26 @@ export class GameEngine {
       remaining: duration,
       duration,
       text,
+      critical,
     });
+  }
+
+  /** 原版浮动层锚点：血条按 `prop.HPHeight`，伤害数字再往上抬一点。 */
+  private enemyFloatY(enemy: Enemy): number {
+    const definition = this.enemyMap.get(enemy.definitionId);
+    const height = definition?.hpHeight ?? DEFAULT_HP_HEIGHT * (definition?.scale ?? 1);
+    return enemy.y - height - DAMAGE_OFFSET_Y;
+  }
+
+  private addDamageNumber(enemy: Enemy, amount: number, critical: boolean): void {
+    if (amount <= 0) {
+      return;
+    }
+    const y = this.enemyFloatY(enemy);
+    this.addEffect('damage', enemy.x, y, 0, DAMAGE_EFFECT_SECONDS, `${amount}`, critical);
+    if (critical) {
+      this.addEffect('critical', enemy.x, y + 12, 0, CRITICAL_EFFECT_SECONDS, '', true);
+    }
   }
 
   private emit(kind: BattleEvent['kind'], x: number, y: number, value: number, text: string): void {

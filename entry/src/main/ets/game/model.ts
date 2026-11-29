@@ -64,6 +64,8 @@ export interface EnemyDefinition {
   leakDamage: number;
   asset: string;
   scale: number;
+  /** 原版 `prop.HPHeight`：模型根节点到血条锚点的世界坐标高度。缺省时按 scale 推算。 */
+  hpHeight?: number;
   energy: number;
   boss?: boolean;
   frozenTime?: number;
@@ -218,13 +220,15 @@ export class Projectile {
 
 export class VisualEffect {
   id: number = 0;
-  kind: 'hit' | 'explosion' | 'gold' | 'leak' | 'skill' | 'build' | 'merge' = 'hit';
+  kind: 'hit' | 'explosion' | 'gold' | 'leak' | 'skill' | 'build' | 'merge'
+    | 'damage' | 'critical' | 'star' = 'hit';
   x: number = 0;
   y: number = 0;
   radius: number = 0;
   remaining: number = 0;
   duration: number = 0;
   text: string = '';
+  critical: boolean = false;
 }
 
 export interface SkillState {

@@ -446,7 +446,8 @@ export class BattleRenderer {
       }
       this.drawEnemy(enemy, definition.asset, definition.scale, definition.id);
       const width = Math.max(38, 42 * definition.scale);
-      const y = enemy.y - 33 * definition.scale;
+      const hpHeight = definition.hpHeight ?? 33 * definition.scale;
+      const y = enemy.y - hpHeight;
       this.context.fillStyle = 'rgba(0,0,0,0.65)';
       this.context.fillRect(enemy.x - width / 2, y, width, 7);
       this.context.fillStyle = enemy.hp / enemy.maxHp > 0.35 ? '#67df85' : '#ff665c';
@@ -509,7 +510,13 @@ export class BattleRenderer {
       const alpha = Math.max(0, 1 - progress);
       this.context.save();
       this.context.globalAlpha = alpha;
-      if (effect.kind === 'gold' || effect.kind === 'leak') {
+      if (effect.kind === 'damage') {
+        this.drawDamageNumber(effect, progress);
+      } else if (effect.kind === 'critical') {
+        this.drawCriticalEffect(effect, progress);
+      } else if (effect.kind === 'star') {
+        this.drawStarEffect(effect, progress);
+      } else if (effect.kind === 'gold' || effect.kind === 'leak') {
         this.context.fillStyle = effect.kind === 'gold' ? '#ffe077' : '#ff766b';
         this.context.font = 'bold 22px sans-serif';
         this.context.textAlign = 'center';
@@ -525,6 +532,43 @@ export class BattleRenderer {
       }
       this.context.restore();
     }
+  }
+
+  /** 原版 combat.prefab `Dmg`：普通 26px / 暴击 38px，向上飘 46 世界单位。 */
+  private drawDamageNumber(effect: VisualEffect, progress: number): void {
+    const rise = 46 * (1 - Math.pow(1 - progress, 3));
+    const y = effect.y - rise;
+    this.context.font = `bold ${effect.critical ? 38 : 26}px sans-serif`;
+    this.context.textAlign = 'center';
+    this.context.textBaseline = 'middle';
+    this.context.lineWidth = 5;
+    this.context.strokeStyle = '#3b1c08';
+    this.context.strokeText(effect.text, effect.x, y);
+    this.context.fillStyle = effect.critical ? '#ffd23f' : '#fff6d8';
+    this.context.fillText(effect.text, effect.x, y);
+  }
+
+  /** 原版 combat.prefab `Crt/Item`：143×64 的 `critical.png`，边放大边淡出。 */
+  private drawCriticalEffect(effect: VisualEffect, progress: number): void {
+    const bitmap = this.assets.get(`${UI_ROOT}/ui/window/entrance/critical.png`);
+    if (!bitmap) {
+      return;
+    }
+    const width = 143 * (0.45 + progress * 0.55);
+    const height = 64 * (0.45 + progress * 0.55);
+    const y = effect.y - height / 2 - progress * 22;
+    this.context.drawImage(bitmap, effect.x - width / 2, y, width, height);
+  }
+
+  /** 原版 combat.prefab `star_up/star_up`：92×93 星级提升提示。 */
+  private drawStarEffect(effect: VisualEffect, progress: number): void {
+    const bitmap = this.assets.get(`${UI_ROOT}/ui/window/upgrade/card_star.png`);
+    if (!bitmap) {
+      return;
+    }
+    const size = 92 * (0.7 + progress * 0.5);
+    const y = effect.y - 34 - progress * 26;
+    this.context.drawImage(bitmap, effect.x - size / 2, y - size / 2, size, size);
   }
 
   private drawCircle(x: number, y: number, radius: number, color: string): void {
