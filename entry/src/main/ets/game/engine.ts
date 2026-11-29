@@ -653,6 +653,7 @@ export class GameEngine {
         this.emit('leak', enemy.x, enemy.y, definition.leakDamage, '');
         if (this.lives <= 0) {
           this.phase = 'defeat';
+          this.effects = [];
           this.emit('defeat', enemy.x, enemy.y, this.waveIndex + 1, '');
           break;
         }
@@ -989,6 +990,8 @@ export class GameEngine {
     }
     if (this.waveIndex >= this.level.waves.length - 1) {
       this.phase = 'victory';
+      // 结算遮罩只有 40% 黑，残留的伤害数字会透出来；原版进结算时浮动层已清空。
+      this.effects = [];
       this.emit('victory', this.level.width / 2, this.level.height / 2, this.gold, '');
     } else {
       this.phase = 'preparation';

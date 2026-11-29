@@ -618,3 +618,18 @@ test('preparation counts down and starts the first wave on its own', () => {
   assert.equal(engine.phase, 'running');
   assert.equal(engine.currentWaveNumber, 1);
 });
+
+test('clears floating effects when the battle ends so the result overlay stays clean', () => {
+  const engine = createEngine();
+  engine.selectBuild('archer');
+  engine.tapSlot('a');
+  engine.startWave();
+  for (let index = 0; index < 100 && engine.effects.length === 0; index++) {
+    engine.update(0.05);
+  }
+  assert.ok(engine.effects.length > 0, 'combat produces floating effects');
+
+  advance(engine, 12);
+  assert.equal(engine.phase, 'victory');
+  assert.equal(engine.effects.length, 0, 'no damage numbers may freeze behind the result banner');
+});
