@@ -23,6 +23,18 @@ const ENEMY_FOOT_RATIO = 0.72;
 export const PAD_HALF_WIDTH = 12;
 export const PAD_HALF_HEIGHT = 7.5;
 
+/**
+ * 敌人精灵的基准边长（关卡单位）。
+ * 原版 1080 宽实拍同类士兵高约 120–150px，换算到 1260 宽约 140px；
+ * 贴图内容只占整张 512 的 0.30–0.72（42%），所以 46 单位时只有约 92px，明显偏小。
+ */
+export const ENEMY_SPRITE_SIZE = 64;
+
+/** 血条：原版是头顶一条细横条，宽约为精灵身宽的四分之一、厚 5px 上下。 */
+export const HP_BAR_WIDTH = 10;
+export const HP_BAR_HEIGHT = 1.1;
+export const HP_BAR_GAP = 1.4;
+
 interface TowerAnimationRuntime {
   clock: BattleTowerAnimationClock;
   animationReady: boolean;
@@ -206,7 +218,19 @@ export class BattleRenderer {
   private drawBackground(engine: GameEngine): void {
     const background = this.assets.get(engine.level.backgroundAsset);
     if (background) {
-      this.context.drawImage(background, 0, 0, engine.level.width, engine.level.height);
+      const level = engine.level;
+      const transform = level.backgroundTransform;
+      if (!transform) {
+        this.context.drawImage(background, 0, 0, level.width, level.height);
+        return;
+      }
+      // 先把未校准的图铺满，避免平移后边缘露底；再叠一层校准后的图。
+      this.context.drawImage(background, 0, 0, level.width, level.height);
+      const width = level.width * transform.scale;
+      const height = level.height * transform.scale;
+      const x = transform.dx - (width - level.width) / 2;
+      const y = transform.dy - (height - level.height) / 2;
+      this.context.drawImage(background, x, y, width, height);
       return;
     }
     const gradient = this.context.createLinearGradient(0, 0, 0, engine.level.height);
@@ -467,16 +491,17 @@ export class BattleRenderer {
       if (!definition) {
         continue;
       }
-      const size = 46 * definition.scale;
+      const size = ENEMY_SPRITE_SIZE * definition.scale;
       this.drawEnemy(enemy, definition.asset, definition.scale, definition.id);
-      const width = Math.max(38, 42 * definition.scale);
-      const hpHeight = definition.hpHeight ?? 33 * definition.scale;
-      // 血条挂在「精灵内容顶部」上方：贴图内容上沿约在 0.30 高度处，脚底在 0.72 高度处。
-      const y = enemy.y - size * (ENEMY_FOOT_RATIO - ENEMY_HEAD_RATIO) - Math.max(8, hpHeight * 0.34);
-      this.context.fillStyle = 'rgba(0,0,0,0.65)';
-      this.context.fillRect(enemy.x - width / 2, y, width, 7);
+      // 原版血条是头顶一条细横条：宽度按精灵身宽取，高度固定 5px 左右，
+      // 紧贴贴图内容上沿（内容上沿在 0.30 高度处，脚底在 0.72 高度处）。
+      const width = HP_BAR_WIDTH * Math.max(1, definition.scale);
+      const top = enemy.y - size * (ENEMY_FOOT_RATIO - ENEMY_HEAD_RATIO);
+      const y = top - HP_BAR_HEIGHT - HP_BAR_GAP;
+      this.context.fillStyle = 'rgba(0,0,0,0.55)';
+      this.context.fillRect(enemy.x - width / 2, y, width, HP_BAR_HEIGHT);
       this.context.fillStyle = enemy.hp / enemy.maxHp > 0.35 ? '#67df85' : '#ff665c';
-      this.context.fillRect(enemy.x - width / 2, y, width * Math.max(0, enemy.hp / enemy.maxHp), 7);
+      this.context.fillRect(enemy.x - width / 2, y, width * Math.max(0, enemy.hp / enemy.maxHp), HP_BAR_HEIGHT);
       if (enemy.poisonRemaining > 0) {
         this.context.beginPath();
         this.context.arc(enemy.x, enemy.y, 28 * definition.scale, 0, TAU);
@@ -490,7 +515,7 @@ export class BattleRenderer {
   private drawEnemy(enemy: Enemy, asset: string, scale: number, definitionId: string): void {
     const bitmap = this.assets.get(asset);
     if (bitmap) {
-      const size = 46 * scale;
+      const size = ENEMY_SPRITE_SIZE * scale;
       // 行走单位以路径点为**落地点**：贴图内容下沿（约 0.72 高度）压在路径点上，
       // 否则整只敌人会按图片中心对齐、明显偏低，看起来像"没走在路面上"。
       this.context.drawImage(bitmap, enemy.x - size / 2, enemy.y - size * ENEMY_FOOT_RATIO, size, size);

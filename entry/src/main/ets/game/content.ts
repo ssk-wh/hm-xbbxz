@@ -1,5 +1,6 @@
 import {
   AttackEffect,
+  BackgroundTransform,
   BUFF_FROZEN,
   BUFF_INC_DMG,
   BUFF_POISON,
@@ -253,6 +254,8 @@ interface ChapterLayout {
   pathWidth: number;
   slots: SlotDefinition[];
   startLives: number;
+  /** 背景图对齐到关卡坐标系的校准（见 `BackgroundTransform`）。 */
+  backgroundTransform?: BackgroundTransform;
 }
 
 function createSlots(points: Point[]): SlotDefinition[] {
@@ -287,6 +290,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
       { x: 458.5, y: 298.9 }, { x: 572.1, y: 362.3 },
     ]),
     startLives: 10,
+    backgroundTransform: { scale: 1.04, dx: -45, dy: 45 },
   },
   {
     id: 3,
@@ -722,6 +726,7 @@ function createLevelDefinitions(): LevelDefinition[] {
       branchPath: layout.branchPath,
       pathWidth: layout.pathWidth,
       slots: layout.slots.slice(0, source.fortNum),
+      backgroundTransform: layout.backgroundTransform,
       startingCoins: 25,
       coinGain: source.gain,
       coinCost: source.cost,

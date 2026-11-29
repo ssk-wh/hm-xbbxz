@@ -126,6 +126,21 @@ export interface LevelDefinition {
   /** 原版 `prop_level.EnemyHint`：非空才显示敌人预警，大部分关卡为 null。 */
   enemyHint?: number;
   enemyHp?: Record<string, number>;
+  /**
+   * 背景图的校准变换：把「场景相机渲染出来的地图图」对齐到关卡坐标系。
+   *
+   * 原版战斗用的是运行期透视相机，而地图 PNG 是用场景里的编辑器相机渲的，两者取景不同，
+   * 于是同一套 world→level 投影下，图上的沙路会比敌人路线整体偏移。实测（1260×2844 真机
+   * 截图 + 4K 底图双向拟合，沙路命中率 0.45→0.95）所需平移为 level 单位 (-45, +45)、缩放 1.04。
+   */
+  backgroundTransform?: BackgroundTransform;
+}
+
+/** 背景图校准：先把图放大 `scale`，再在关卡坐标系里平移 (dx, dy)。 */
+export interface BackgroundTransform {
+  scale: number;
+  dx: number;
+  dy: number;
 }
 
 export type SkillKind = 'damage' | 'stun' | 'haste';

@@ -59,7 +59,11 @@ test('engine emits per-hit damage numbers and critical bursts', () => {
 
 test('renderer draws original-style damage numbers and aligns HP bars to HPHeight', () => {
   const enemies = block(RENDERER, 'private drawEnemies(', 'private drawEnemy(');
-  assert.match(enemies, /definition[.]hpHeight [?][?] 33 [\*] definition[.]scale/);
+  // 血条不再是「hpHeight 厚度的实心块」，而是紧贴精灵内容上沿的细横条。
+  assert.match(enemies, /const top = enemy[.]y - size [*] \(ENEMY_FOOT_RATIO - ENEMY_HEAD_RATIO\)/);
+  assert.match(enemies, /const y = top - HP_BAR_HEIGHT - HP_BAR_GAP/);
+  assert.match(RENDERER, /export const HP_BAR_HEIGHT = 1[.]1/);
+  assert.match(RENDERER, /export const ENEMY_SPRITE_SIZE = 64/);
 
   const effects = block(RENDERER, 'private drawEffects(', 'private drawCircle(');
   for (const method of ['drawDamageNumber', 'drawCriticalEffect', 'drawStarEffect']) {

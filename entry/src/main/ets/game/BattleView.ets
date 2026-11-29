@@ -992,11 +992,11 @@ export struct BattleView {
     Row() {
       ForEach(this.buildTrayEntries(), (entry: BuildTrayEntry, index: number) => {
         Stack() {
-          Image($rawfile(`${UI_ROOT}/ui/window/upgrade/tower_shadow.png`))
-            .width(86 * this.uiFactor)
-            .height(30 * this.uiFactor)
-            .offset({ y: 34 * this.uiFactor })
           if (entry.towerId.length > 0) {
+            Image($rawfile(`${UI_ROOT}/ui/window/upgrade/tower_shadow.png`))
+              .width(86 * this.uiFactor)
+              .height(30 * this.uiFactor)
+              .offset({ y: 34 * this.uiFactor })
             Image($rawfile(entry.asset))
               .width(70 * this.uiFactor)
               .height(70 * this.uiFactor)
@@ -1016,10 +1016,6 @@ export struct BattleView {
               .height(26 * this.uiFactor)
               .position({ x: 22 * this.uiFactor, y: 22 * this.uiFactor })
             }
-          } else {
-            Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_actived.png`))
-              .width(84 * this.uiFactor)
-              .height(84 * this.uiFactor)
           }
         }
         .width(94 * this.uiFactor)
