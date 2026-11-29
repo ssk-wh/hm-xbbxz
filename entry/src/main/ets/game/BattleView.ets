@@ -1357,11 +1357,13 @@ export struct BattleView {
           width: 3 * this.uiFactor,
           color: this.towerBookOwned(tower) ? '#F2C94C' : '#7FA6C4',
         })
+      // 炮塔图素材本身留白 58%（模型约占画布 42%），这里放大到 240 设计单位，
+      // 让模型在 160×174 卡片里占约 100 单位宽，基部落在名称条上沿。
       Image($rawfile(tower.asset))
         .width(240 * this.uiFactor)
         .height(240 * this.uiFactor)
         .objectFit(ImageFit.Contain)
-        .position({ x: -44 * this.uiFactor, y: -61 * this.uiFactor })
+        .position({ x: -40 * this.uiFactor, y: -56 * this.uiFactor })
       Text(tower.name)
         .fontSize(22 * this.uiFactor)
         .fontWeight(FontWeight.Bold)
