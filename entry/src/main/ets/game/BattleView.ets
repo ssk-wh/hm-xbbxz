@@ -751,16 +751,8 @@ export struct BattleView {
         .fill('#66000000')
 
       Stack() {
-        // BG：金色顶边 + 紫色波浪横幅，scale 0.7→1.0
-        Image($rawfile(this.resultArt('bg')))
-          .width(this.resultLayout().bg.w * this.uiFactor)
-          .height(this.resultLayout().bg.h * this.uiFactor)
-          .position({
-            x: this.resultLayout().bg.x * this.uiFactor,
-            y: this.resultLayout().bg.y * this.uiFactor,
-          })
-          .scale({ x: this.resultAnim.bg, y: this.resultAnim.bg })
-          .opacity(this.resultAnim.alpha)
+        // 层级顺序对齐原版：羽翼 → 旗帜 → 底框 → 标题。
+        // ArkUI 里后声明的在上层，底框必须压住旗羽内缘，否则横幅会被羽翼割断。
 
         // 左右羽翼：从贴近横幅向两侧张开
         Image($rawfile(this.resultArt('wing')))
@@ -799,6 +791,17 @@ export struct BattleView {
             y: (this.resultLayout().flagR.y + this.resultAnim.flagDrop) * this.uiFactor,
           })
           .opacity(this.resultAnim.alpha * this.resultAnim.flagAlpha)
+
+        // BG：金色顶边 + 紫色波浪横幅，scale 0.7→1.0
+        Image($rawfile(this.resultArt('bg')))
+          .width(this.resultLayout().bg.w * this.uiFactor)
+          .height(this.resultLayout().bg.h * this.uiFactor)
+          .position({
+            x: this.resultLayout().bg.x * this.uiFactor,
+            y: this.resultLayout().bg.y * this.uiFactor,
+          })
+          .scale({ x: this.resultAnim.bg, y: this.resultAnim.bg })
+          .opacity(this.resultAnim.alpha)
 
         // 标题：通关从 3.0 缩回 0.7，失败从 0.6 放大到 1.0
         Image($rawfile(this.resultArt('title')))
