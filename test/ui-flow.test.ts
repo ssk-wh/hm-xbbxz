@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { heroDefinitions, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
-import { UI_ROOT, WORLD_CHAPTER_ART, WORLD_NODES, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait, uiScale, worldNodeRect } from '../entry/src/main/ets/ui/uiLayout';
+import { UI_ROOT, WORLD_CHAPTER_ART, WORLD_NODES, formatCoins, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait, uiScale, worldNodeRect } from '../entry/src/main/ets/ui/uiLayout';
 
 const RAW = 'entry/src/main/resources/rawfile';
 
@@ -16,7 +16,7 @@ test('registers the original loading entrance world map and battle flow', () => 
   assert.match(loading, /replaceUrl\(\{ url: 'pages\/Index' \}\)/);
   const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
   assert.match(entrance, /button_construct[.]png/);
-  assert.match(entrance, /Text\(`\$\{this[.]profile[.]coins\}`\)/);
+  assert.match(entrance, /formatCoins\(this[.]profile[.]coins\)/);
   assert.doesNotMatch(entrance, /Text\('25'\)/);
   assert.match(entrance, /url: 'pages\/WorldMap'/);
   assert.match(entrance, /url: 'pages\/Battle'/);
@@ -184,4 +184,14 @@ test('scales the recovered 750 by 1334 canvas without distortion', () => {
   assert.equal(uiScale(1500, 2668, 2), 1);
   assert.ok(Math.abs(uiScale(360, 800, 3) - 0.16) < 0.000001);
   assert.equal(uiScale(10, 10, 1), 0.1);
+});
+
+test('formats coins with the original K/M shorthand', () => {
+  assert.equal(formatCoins(0), '0');
+  assert.equal(formatCoins(999), '999');
+  assert.equal(formatCoins(1000), '1K');
+  assert.equal(formatCoins(1340), '1.34K');
+  assert.equal(formatCoins(1380), '1.38K');
+  assert.equal(formatCoins(10000), '10K');
+  assert.equal(formatCoins(1234567), '1.23M');
 });

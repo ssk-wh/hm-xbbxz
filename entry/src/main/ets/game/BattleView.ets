@@ -30,7 +30,7 @@ import {
   sampleBossWarning,
   sampleEnemyHint,
 } from './battleTimelines';
-import { UI_HEIGHT, UI_ROOT, UI_WIDTH } from '../ui/uiLayout';
+import { UI_HEIGHT, UI_ROOT, UI_WIDTH, formatCoins } from '../ui/uiLayout';
 
 const SOUND_FILES: Map<string, string> = new Map([
   ['build', 'game_assets/audio/ui/tower_buy.wav'],
@@ -786,7 +786,7 @@ export struct BattleView {
           .width(45 * this.uiFactor)
           .height(45 * this.uiFactor)
           .position({ x: 29.5 * this.uiFactor, y: 4 * this.uiFactor })
-        Text(`${this.gold}`)
+        Text(formatCoins(this.gold))
           .width(115 * this.uiFactor)
           .height(30 * this.uiFactor)
           .textAlign(TextAlign.Center)

@@ -146,3 +146,26 @@ export function worldNodeRect(index: number): UiRect {
   const point = WORLD_NODES[Math.max(0, Math.min(WORLD_NODES.length - 1, index))];
   return { x: point.x - 42, y: point.y - 42, width: 84, height: 84 };
 }
+
+/**
+ * 金币显示：原版千位以上缩写为 K/M（如 1380 → 1.38K，1234567 → 1.23M），
+ * 小数最多两位并去掉末尾 0。
+ */
+export function formatCoins(value: number): string {
+  const amount = Math.max(0, Math.floor(value));
+  if (amount < 1000) {
+    return `${amount}`;
+  }
+  if (amount < 1000000) {
+    return `${trimTrailingZeros(amount / 1000)}K`;
+  }
+  return `${trimTrailingZeros(amount / 1000000)}M`;
+}
+
+function trimTrailingZeros(value: number): string {
+  const text = value >= 100 ? value.toFixed(0) : value.toFixed(2);
+  if (text.indexOf('.') < 0) {
+    return text;
+  }
+  return text.replace(/0+$/, '').replace(/\.$/, '');
+}

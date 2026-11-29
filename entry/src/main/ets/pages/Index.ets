@@ -6,7 +6,7 @@ import { ChapterSummary, chapters, heroDefinitions, levels, skills, towerDefinit
 import { HeroDefinition, LevelDefinition, SkillDefinition, TowerDefinition } from '../game/model';
 import { PlayerProfile } from '../game/profile';
 import { ProfileStore } from '../game/storage';
-import { UI_HEIGHT, UI_ROOT, UI_WIDTH, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait } from '../ui/uiLayout';
+import { UI_HEIGHT, UI_ROOT, UI_WIDTH, formatCoins, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait } from '../ui/uiLayout';
 
 type EntrancePanel = '' | 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade';
 
@@ -353,7 +353,7 @@ struct Index {
         .width(45 * this.uiFactor)
         .height(45 * this.uiFactor)
         .position({ x: 31.5 * this.uiFactor, y: 4 * this.uiFactor })
-      Text(`${this.profile.coins}`)
+      Text(formatCoins(this.profile.coins))
         .width(115 * this.uiFactor)
         .height(30 * this.uiFactor)
         .textAlign(TextAlign.Center)
