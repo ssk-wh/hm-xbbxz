@@ -73,6 +73,32 @@ hdc list targets
 5. 进入“传输”，选择“WebTransfer”，开启服务。
 6. 记录页面显示的地址，通常形如 `http://<手机IP>:53318`。
 
+#### 4.1.1 Hokit 没开时用 HDC 自己拉起（无需用户对手机操作）
+
+WebTransfer 探测失败（`curl` 返回 `000`）时，多半是 Hokit 没在前台或服务未启动。可以直接用 HDC 拉起，不必让用户手动开：
+
+```bash
+HDC="D:/my_projects/xbbxz/tools/harmonyos-cli/5.1.0.849-windows-x64/command-line-tools/sdk/default/openharmony/toolchains/hdc.exe"
+KEY="192.168.3.175:33865"
+
+# 1. 确认连接（Offline 时先重连）
+"$HDC" list targets -v
+"$HDC" tconn "$KEY"                      # 连上后 list targets 应只剩该 key
+
+# 2. 查包名与入口 ability
+"$HDC" -t "$KEY" shell "bm dump -a" | grep -i hokit        # 得到 com.hokit.app
+"$HDC" -t "$KEY" shell "bm dump -n com.hokit.app" | grep mainAbility   # EntryAbility
+
+# 3. 启动（必须同时给 -a 和 -b，只给 -b 会报 10103101 implicit launch 失败）
+"$HDC" -t "$KEY" shell "aa start -a EntryAbility -b com.hokit.app"
+
+# 4. 探活 WebTransfer（HTTP 200 表示就绪）
+curl -s -m 5 -o /dev/null -w "HTTP:%{http_code}\n" http://192.168.3.175:53318
+```
+
+> 注意：Hokit 刚拉起时 WebTransfer 服务可能还需要几秒，探活失败时稍等再试，不要反复重启应用。
+> 若探活一直失败，说明用户尚未在 Hokit 内开启 WebTransfer，此时才需要用户介入。
+
 ### 4.2 上传到下载目录
 
 为每次构建使用唯一文件名，避免覆盖手机上的旧包：
@@ -129,6 +155,15 @@ node scripts/verify-offline.mjs --device --skip-install --target=<connect-key>
 
 - HDC 安装退出码为 0 仍须检查错误输出和 `AppMod finish`。
 - API 26 的 `snapshot_display` 使用 `.jpeg`；脚本按 JPEG 尺寸换算 `750×1334` 逻辑画布坐标，并计算上下留白。
+- **Git Bash 下 `hdc file recv` 的本地路径会被错误转换**（把 `/data/local/tmp/x.jpeg` 拼到 Git 安装目录下，报 `Error opening file`）。拉截图用 PowerShell 工具执行：
+
+```powershell
+$hdc = "D:\my_projects\xbbxz\tools\harmonyos-cli\5.1.0.849-windows-x64\command-line-tools\sdk\default\openharmony\toolchains\hdc.exe"
+& $hdc -t 192.168.3.175:33865 shell "snapshot_display -f /data/local/tmp/shot.jpeg"
+& $hdc -t 192.168.3.175:33865 file recv /data/local/tmp/shot.jpeg "D:\my_projects\xbbxz\preview\result-check\shot.jpeg"
+```
+
+  截屏本身用哪个 shell 都行，只有 `file recv` 必须走 PowerShell。
 - 点击命令是 `uitest uiInput click <x> <y> <displayId>`，不是 `uitest input click`。
 - 脚本拒绝接管其他应用的 UITest daemon，只清理绑定 `com.sskwh.roosterdefense` 的 daemon，且失败时也会清理。
 - 出现 `29201 operation not permitted`、`RET_ERR_CONNECTION_EXIST` 或 `Touch test result is empty` 时，说明设备输入注入链路异常；先停止对应测试会话，不得把截图或布局存在误判为点击成功，也不得据此断言应用导航有 bug。

@@ -42,6 +42,7 @@ description: 将小兵别嚣张新版 APK 静态复刻为 HarmonyOS NEXT 离线 
 
 ## Hokit 上传与安装
 
+0. **Hokit 没开时先用 HDC 自己拉起**（无需用户碰手机）：`hdc tconn <IP:port>` → `hdc -t <key> shell "aa start -a EntryAbility -b com.hokit.app"` → `curl http://<手机IP>:53318` 返回 200 即就绪。只给 `-b` 不带 `-a EntryAbility` 会报 `10103101 implicit launch`；`hdc connect` 不是合法命令，无线连接用 `tconn`。详见 `references/verification.md` §4.1.1。
 1. 强制停止并重开 Hokit，选择设备，点右上角“连接”，选择“最近连接”，再点“连接并保存”。
 2. 进入“传输 → WebTransfer”并开启服务，记录 `http://<手机IP>:53318` 之类的地址。
 3. 为每次构建使用唯一文件名，运行：
@@ -58,6 +59,7 @@ node .qoder/skills/xbbxz-offline-port/scripts/hokit-upload.mjs --hokit=http://<�
 ## 真机验证
 
 - 无线连接使用 `hdc tconn <IP:port>`；多设备追加 `--target=<connect-key>`。
+- **Git Bash 下 `hdc file recv` 会错误转换本地路径**，拉截图必须用 PowerShell 执行（详见 `references/verification.md` §6）。
 - Hokit 安装后运行 `npm run verify:device -- --skip-install --target=<connect-key>`，跳过 HDC 安装并验证现有应用。
 - 脚本启动 `EntryAbility`，抓取 JPEG 截图与布局，检查引导、准备页、开始战斗及重启后引导持久化。
 - 安装退出码为 0 仍须检查错误与 `AppMod finish`；API 26 截图使用 `.jpeg`；点击使用 `uitest uiInput click <x> <y> <displayId>`。

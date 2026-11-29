@@ -1582,7 +1582,7 @@ export struct BattleView {
   /**
    * 原版 `Hint/Result/Pass` 与 `Hint/Result/Fail` 的纯动画覆盖层。
    *
-   * 坐标来源：`entrance.prefab` 反序列化（见 `plans/战斗与结算界面复刻计划.md` §3.7 / §3.8）。
+   * 坐标来源：`entrance.prefab` 反序列化（见 `plans/2026-11-29-战斗与结算界面复刻计划.md` §3.7 / §3.8）。
    * 原版设计分辨率 750×1334、左下角原点，Rect 为 `(x, y, w, h)`；
    * 这里的 `top = 1334 - y - h`，`left` 直接取 `x`（`Pass` 子树不要做 pivot 平移修正）。
    *

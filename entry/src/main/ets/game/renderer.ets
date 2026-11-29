@@ -8,6 +8,20 @@ import { UI_ROOT } from '../ui/uiLayout';
 
 const TAU = Math.PI * 2;
 const TOWER_GUNSIGHT_TURN_SPEED = 2.5 * Math.PI;
+/**
+ * 敌人战斗贴图（512×512）不透明内容的位置：上沿约 0.30、脚底约 0.72。
+ * 实测 `game_assets/enemies/*_preview.png` 的 alpha 包围盒：top 0.30~0.40，bottom 0.65~0.78。
+ * 绘制时把「脚底」对齐到路径点，敌人才能真正站在路面上。
+ */
+const ENEMY_HEAD_RATIO = 0.30;
+const ENEMY_FOOT_RATIO = 0.72;
+/**
+ * 塔位底座在原版里是运行时生成在 `MapData.slots` 位置的 3D 板，尺寸随战斗镜头缩放。
+ * 实拍 1080×2340（4.74 关卡单位/像素）实测底座宽约 117px、高约 74px
+ * → 关卡坐标里约 24.7×15.6，这里取 12×7.5 的半宽/半高。
+ */
+const PAD_HALF_WIDTH = 12;
+const PAD_HALF_HEIGHT = 7.5;
 
 interface TowerAnimationRuntime {
   clock: BattleTowerAnimationClock;
@@ -256,8 +270,9 @@ export class BattleRenderer {
   /**
    * 绘制可放置格。
    *
-   * 原版是**绿色菱形**（参考图 `8a3e144c...jpg` / `25538b70...jpg`），
-   * 已放炮塔的格子不再画菱形；选中了建造目标时菱形高亮成黄色。
+   * 原版塔位底座是运行时生成在 `MapData.slots` 位置的 3D 板（蓝紫菱形板 + 浅色描边），
+   * 不在场景网格里，所以背景图上看不到，必须由渲染层按同一坐标画出来。
+   * 尺寸与配色按实拍 1080×2340 底座实测（宽约 117px、高约 74px）换算到 1000×600 关卡坐标。
    */
   private drawSlots(engine: GameEngine): void {
     const selectedBuild = engine.selectedBuild;
@@ -268,22 +283,13 @@ export class BattleRenderer {
       if (selectedBuild) {
         this.drawRange(slot.x, slot.y, selectedBuild.range, selectedBuild);
       }
-      const half = 30;
-      this.context.beginPath();
-      this.context.moveTo(slot.x, slot.y - half);
-      this.context.lineTo(slot.x + half, slot.y);
-      this.context.lineTo(slot.x, slot.y + half);
-      this.context.lineTo(slot.x - half, slot.y);
-      this.context.closePath();
-      this.context.fillStyle = selectedBuild
-        ? 'rgba(255,214,106,0.32)'
-        : 'rgba(96,214,110,0.30)';
-      this.context.fill();
-      this.context.lineWidth = 3;
-      this.context.strokeStyle = selectedBuild
-        ? '#ffd36a'
-        : 'rgba(150,240,160,0.75)';
-      this.context.stroke();
+      // 石台底座：原版底座是「石板 + 下沉阴影」，先画一层放大的暗板再画面板
+      this.drawPadDiamond(slot.x, slot.y + PAD_HALF_HEIGHT * 0.45, PAD_HALF_WIDTH * 1.12, PAD_HALF_HEIGHT * 1.12, 'rgba(24,30,44,0.42)');
+      this.drawPadDiamond(slot.x, slot.y, PAD_HALF_WIDTH, PAD_HALF_HEIGHT,
+        selectedBuild ? 'rgba(126,146,238,0.97)' : 'rgba(96,112,206,0.95)',
+        selectedBuild ? '#ffe28a' : '#cfe0ff');
+      this.drawPadDiamond(slot.x, slot.y, PAD_HALF_WIDTH * 0.62, PAD_HALF_HEIGHT * 0.62,
+        selectedBuild ? 'rgba(186,199,255,0.5)' : 'rgba(150,166,232,0.42)');
     }
 
     const selected = engine.selectedTower;
@@ -313,6 +319,23 @@ export class BattleRenderer {
         this.context.lineWidth = 4;
         this.context.stroke();
       }
+    }
+  }
+
+  private drawPadDiamond(x: number, y: number, halfWidth: number, halfHeight: number,
+    fill: string, stroke: string = ''): void {
+    this.context.beginPath();
+    this.context.moveTo(x, y - halfHeight);
+    this.context.lineTo(x + halfWidth, y);
+    this.context.lineTo(x, y + halfHeight);
+    this.context.lineTo(x - halfWidth, y);
+    this.context.closePath();
+    this.context.fillStyle = fill;
+    this.context.fill();
+    if (stroke.length > 0) {
+      this.context.lineWidth = 2;
+      this.context.strokeStyle = stroke;
+      this.context.stroke();
     }
   }
 
@@ -444,10 +467,12 @@ export class BattleRenderer {
       if (!definition) {
         continue;
       }
+      const size = 46 * definition.scale;
       this.drawEnemy(enemy, definition.asset, definition.scale, definition.id);
       const width = Math.max(38, 42 * definition.scale);
       const hpHeight = definition.hpHeight ?? 33 * definition.scale;
-      const y = enemy.y - hpHeight;
+      // 血条挂在「精灵内容顶部」上方：贴图内容上沿约在 0.30 高度处，脚底在 0.72 高度处。
+      const y = enemy.y - size * (ENEMY_FOOT_RATIO - ENEMY_HEAD_RATIO) - Math.max(8, hpHeight * 0.34);
       this.context.fillStyle = 'rgba(0,0,0,0.65)';
       this.context.fillRect(enemy.x - width / 2, y, width, 7);
       this.context.fillStyle = enemy.hp / enemy.maxHp > 0.35 ? '#67df85' : '#ff665c';
@@ -466,7 +491,9 @@ export class BattleRenderer {
     const bitmap = this.assets.get(asset);
     if (bitmap) {
       const size = 46 * scale;
-      this.context.drawImage(bitmap, enemy.x - size / 2, enemy.y - size / 2, size, size);
+      // 行走单位以路径点为**落地点**：贴图内容下沿（约 0.72 高度）压在路径点上，
+      // 否则整只敌人会按图片中心对齐、明显偏低，看起来像"没走在路面上"。
+      this.context.drawImage(bitmap, enemy.x - size / 2, enemy.y - size * ENEMY_FOOT_RATIO, size, size);
       return;
     }
     this.context.save();

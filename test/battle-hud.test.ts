@@ -114,7 +114,7 @@ test('drops the standalone preparation page in favour of the original tray', () 
   assert.match(BATTLE, /private toggleBuildTray\(\)/);
 });
 
-test('renders the map full screen with green diamond build slots', () => {
+test('renders the map full screen with original sized tower pads', () => {
   // 铺满而不是等比留边（等比留边会造成上下黑边）
   assert.match(
     RENDERER,
@@ -128,9 +128,8 @@ test('renders the map full screen with green diamond build slots', () => {
     RENDERER.indexOf('private drawRange('),
   );
   assert.ok(slots.length > 0);
-  assert.match(slots, /moveTo\(slot[.]x, slot[.]y - half\)/);
-  assert.match(slots, /lineTo\(slot[.]x \+ half, slot[.]y\)/);
-  assert.match(slots, /rgba\(96,214,110/);
+  assert.match(slots, /drawPadDiamond\(slot[.]x, slot[.]y, PAD_HALF_WIDTH, PAD_HALF_HEIGHT/);
+  assert.match(slots, /rgba\(96,112,206/);
   // 旧的圆形 + 十字标记已经移除
   assert.doesNotMatch(slots, /arc\(slot[.]x, slot[.]y, 25, 0, TAU\)/);
 });
