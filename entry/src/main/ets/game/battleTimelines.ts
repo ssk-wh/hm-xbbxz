@@ -14,7 +14,8 @@ export const ENEMY_HINT_IN_SECONDS = 0.6;
 export const ENEMY_HINT_HOLD_SECONDS = 3;
 export const ENEMY_HINT_OUT_SECONDS = 0.6;
 export const ENEMY_HINT_HIDDEN_X = 835.6;
-export const ENEMY_HINT_SHOWN_X = 410;
+/** 原版 `DOAnchorPosX(410 → 12)`：绝对 left = 835.6 - 410 + 12 = 437.6。 */
+export const ENEMY_HINT_SHOWN_X = 437.6;
 export const ENEMY_HINT_TOTAL_SECONDS =
   ENEMY_HINT_IN_SECONDS + ENEMY_HINT_HOLD_SECONDS + ENEMY_HINT_OUT_SECONDS;
 

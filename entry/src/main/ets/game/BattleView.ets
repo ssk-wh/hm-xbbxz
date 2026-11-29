@@ -1032,7 +1032,8 @@ export struct BattleView {
     }
     .width(314 * this.uiFactor)
     .height(151 * this.uiFactor)
-    .position({ x: this.enemyHintBarX * this.uiFactor, y: 300 * this.uiFactor })
+    // Head 中心 y=325+97/2≈373，Bar 高 151，垂直居中后 top≈298。
+    .position({ x: this.enemyHintBarX * this.uiFactor, y: 298 * this.uiFactor })
     .hitTestBehavior(HitTestMode.None)
 
     Stack() {

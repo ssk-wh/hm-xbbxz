@@ -18,7 +18,8 @@ const BATTLE = readFileSync('entry/src/main/ets/game/BattleView.ets', 'utf8');
 
 test('enemy hint slides in, holds, then slides back off screen', () => {
   assert.equal(ENEMY_HINT_HIDDEN_X, 835.6);
-  assert.equal(ENEMY_HINT_SHOWN_X, 410);
+  // 原版 anchorX 410 → 12，绝对 left = 835.6 - 410 + 12 = 437.6。
+  assert.equal(ENEMY_HINT_SHOWN_X, 437.6);
   assert.equal(ENEMY_HINT_TOTAL_SECONDS, 4.2);
   assert.equal(sampleEnemyHint(0), ENEMY_HINT_HIDDEN_X);
   assert.ok(sampleEnemyHint(0.3) < ENEMY_HINT_HIDDEN_X && sampleEnemyHint(0.3) > ENEMY_HINT_SHOWN_X);
