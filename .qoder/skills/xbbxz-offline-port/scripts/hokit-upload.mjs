@@ -50,7 +50,7 @@ try {
   async function request(path, init = {}) {
     const response = await fetch(`${endpoint}${path}`, {
       ...init,
-      signal: AbortSignal.timeout(120000),
+      signal: AbortSignal.timeout(300000),
     });
     const text = await response.text();
     if (!response.ok) {

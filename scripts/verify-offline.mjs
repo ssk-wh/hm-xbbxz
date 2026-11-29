@@ -245,6 +245,9 @@ function runDeviceSmoke() {
   }
 
   function startApp() {
+    // 必须先强制停止：热启动会保留当前页面（战斗页/世界地图），不会回到入口页。
+    hdcRun(['shell', 'aa', 'force-stop', bundleName], true);
+    wait(600);
     const result = hdcRun(['shell', 'aa', 'start', '-b', bundleName, '-a', 'EntryAbility']);
     const output = outputOf(result);
     if (!/start ability successfully/i.test(output) || /\berror\b|does not exist|not installed/i.test(output)) {
@@ -318,11 +321,34 @@ function runDeviceSmoke() {
       };
     }
 
-    function clickLogical(captureResult, x, y) {
-      const scale = Math.min(captureResult.width / 750, captureResult.height / 1334);
-      const left = (captureResult.width - 750 * scale) / 2;
-      const top = (captureResult.height - 1334 * scale) / 2;
-      hdcRun(['shell', 'uitest', 'uiInput', 'click', String(Math.round(left + x * scale)), String(Math.round(top + y * scale)), '0']);
+    // 按布局树里的文本反查真实点击点，避免硬编码坐标随 UI 调整而失效。
+    function clickText(captureResult, needle) {
+      const parsed = JSON.parse(readFileSync(captureResult.layout, 'utf8'));
+      let hit = null;
+      const visit = (node) => {
+        if (hit || !node || typeof node !== 'object') {
+          return;
+        }
+        const attributes = node.attributes ?? {};
+        const label = [attributes.text, attributes.originalText, attributes.description]
+          .find((value) => typeof value === 'string' && value.includes(needle));
+        const bounds = attributes.bounds ?? '';
+        const match = bounds.match(/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/);
+        if (label && match) {
+          hit = {
+            x: (Number(match[1]) + Number(match[3])) / 2,
+            y: (Number(match[2]) + Number(match[4])) / 2,
+          };
+          return;
+        }
+        Object.values(node).forEach(visit);
+      };
+      visit(parsed);
+      if (!hit) {
+        throw new Error(`Text "${needle}" was not found in the captured layout.`);
+      }
+      hdcRun(['shell', 'uitest', 'uiInput', 'click', String(Math.round(hit.x)), String(Math.round(hit.y)), '0']);
+      return hit;
     }
 
     const entrance = capture('01-entrance');
@@ -331,13 +357,13 @@ function runDeviceSmoke() {
     if (!guideObserved && !startObserved) {
       throw new Error('Entrance rendered without either the first guide or the start-level label.');
     }
-    clickLogical(entrance, 375, 1251);
+    clickText(entrance, '开始第');
     wait(1800);
     const preparation = capture('02-battle-preparation');
     if (!preparation.text.includes('开始战斗') || !preparation.text.includes('选择炮塔')) {
       throw new Error('Construct entry did not open the battle preparation screen.');
     }
-    clickLogical(preparation, 657, 1248);
+    clickText(preparation, '开始战斗');
     wait(1800);
     const running = capture('03-battle-running');
     if (!running.text.includes('暂停') || running.text.includes('开始战斗')) {
