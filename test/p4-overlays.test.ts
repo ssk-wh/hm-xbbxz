@@ -43,7 +43,6 @@ test('ships the original enemy hint, boss warning and tower book artwork', () =>
     'ui/window/entrance/hint_enemy_icon.png',
     'ui/window/entrance/hint_enemy_warn.png',
     'ui/window/entrance/boss_warning.png',
-    'ui/window/entrance/tower_master_bg.png',
     'ui/window/upgrade/button_master.png',
     'ui/window/upgrade/button_actived.png',
   ]) {
@@ -53,6 +52,8 @@ test('ships the original enemy hint, boss warning and tower book artwork', () =>
 });
 
 test('wires tower book and wave warnings into the battle screen', () => {
+  // tower_master_bg.png 是人物宣传图，不能当图鉴面板底板。
+  assert.doesNotMatch(BATTLE, /tower_master_bg[.]png/);
   assert.match(BATTLE, /private buildTowerBook\(\)/);
   assert.match(BATTLE, /private buildEnemyHint\(\)/);
   assert.match(BATTLE, /private buildBossWarning\(\)/);

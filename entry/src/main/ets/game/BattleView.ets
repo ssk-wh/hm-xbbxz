@@ -370,7 +370,6 @@ export struct BattleView {
     paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_bar.png`);
     paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_icon.png`);
     paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_warn.png`);
-    paths.push(`${UI_ROOT}/ui/window/entrance/tower_master_bg.png`);
     paths.push(`${UI_ROOT}/ui/window/upgrade/button_master.png`);
     paths.push(`${UI_ROOT}/ui/window/upgrade/button_actived.png`);
     await this.assets?.load(paths.filter((path) => path.length > 0));
@@ -1059,10 +1058,13 @@ export struct BattleView {
               .height(64 * this.uiFactor)
 
               Stack() {
-                Image($rawfile(`${UI_ROOT}/ui/window/entrance/tower_master_bg.png`))
+                // 原版图鉴面板是纯蓝色圆角底板；同名"master bg"素材其实是人物宣传图，不能当底板。
+                Rect()
                   .width(690 * this.uiFactor)
-                  .height(360 * this.uiFactor)
-                  .objectFit(ImageFit.Fill)
+                  .height(850 * this.uiFactor)
+                  .fill('#1a6ead')
+                  .borderRadius(12 * this.uiFactor)
+                  .border({ width: 2 * this.uiFactor, color: '#4a9bd8' })
                 Stack() {
                   Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_master.png`))
                     .width(243 * this.uiFactor)
@@ -1076,11 +1078,7 @@ export struct BattleView {
                 .height(85 * this.uiFactor)
                 .position({ x: 420 * this.uiFactor, y: 16 * this.uiFactor })
                 .onClick(() => this.showTip('炮塔大师：把同系列炮塔全部升至满级'))
-              }
-              .width(690 * this.uiFactor)
-              .height(360 * this.uiFactor)
-
-              Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceAround }) {
+                Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceAround }) {
                 ForEach(this.towerBookCards(group.series), (tower: TowerDefinition) => {
                   Stack() {
                     Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_actived.png`))
@@ -1110,8 +1108,12 @@ export struct BattleView {
                   .height(228 * this.uiFactor)
                   .margin({ bottom: 12 * this.uiFactor })
                 }, (tower: TowerDefinition) => tower.id)
+                }
+                .width(690 * this.uiFactor)
+                .position({ x: 0, y: 110 * this.uiFactor })
               }
               .width(690 * this.uiFactor)
+              .height(850 * this.uiFactor)
             }
             .margin({ bottom: 24 * this.uiFactor })
           }, (group: TowerBookGroup) => `tower_book_${group.series}`)
