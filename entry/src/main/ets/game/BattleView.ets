@@ -69,6 +69,8 @@ export interface TopLevelNode {
   artHeight: number;
   current: boolean;
   passed: boolean;
+  /** Boss 关用自带橙色/红色齿轮图标，不叠 blue 高亮圈、不画数字。 */
+  isBoss: boolean;
   showNumber: boolean;
   unlocked: boolean;
 }
@@ -516,7 +518,8 @@ export struct BattleView {
           Image($rawfile(`${UI_ROOT}/ui/window/entrance/${node.art}`))
             .width(node.artWidth * this.uiFactor)
             .height(node.artHeight * this.uiFactor)
-          if (node.current) {
+          // 原版当前 Boss 关直接显示橙/红齿轮，不再叠蓝色高亮圈。
+          if (node.current && !node.isBoss) {
             Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_current.png`))
               .width(100 * this.uiFactor)
               .height(88 * this.uiFactor)
@@ -632,7 +635,9 @@ export struct BattleView {
         artHeight: passed ? 22 : isEndBoss ? 84.5 : isBoss ? 110 : 66,
         current: level === current,
         passed: passed,
-        showNumber: !passed,
+        isBoss: isBoss,
+        // Boss 图标中央是橙色齿轮（自带立体宝箱），再画数字会盖住图案。
+        showNumber: !passed && !isBoss,
         unlocked: level <= this.profile.unlockedLevel,
       });
     }
@@ -727,22 +732,12 @@ export struct BattleView {
       .position({ x: 253 * this.uiFactor, y: 1147 * this.uiFactor })
       .hitTestBehavior(HitTestMode.None)
 
-      // 倍速（原版 Turbo 位置）
-      Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_turbo.png`))
-          .width(153 * this.uiFactor)
-          .height(101 * this.uiFactor)
-        Text(`${this.speed}×`)
-          .fontSize(24 * this.uiFactor)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#fff3b0')
-          .offset({ y: 30 * this.uiFactor })
-          .textShadow({ radius: 2 * this.uiFactor, color: '#173048', offsetX: 0, offsetY: 1 * this.uiFactor })
-      }
-      .width(153 * this.uiFactor)
-      .height(101 * this.uiFactor)
-      .position({ x: 462.5 * this.uiFactor, y: 1218 * this.uiFactor })
-      .onClick(() => this.toggleSpeed())
+      // 收益×2（原版 Turbo 位置，贴图是紫色金币而非倍速标识）
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_turbo.png`))
+        .width(153 * this.uiFactor)
+        .height(101 * this.uiFactor)
+        .position({ x: 462.5 * this.uiFactor, y: 1218 * this.uiFactor })
+        .onClick(() => this.toggleSpeed())
 
       // 商店
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop.png`))
@@ -750,15 +745,44 @@ export struct BattleView {
         .height(136 * this.uiFactor)
         .position({ x: 612 * this.uiFactor, y: 1161.5 * this.uiFactor })
         .onClick(() => this.showTip('商店功能尚未开放'))
+
+      // 原版底栏贴图只有图标，文字标签与道具倒计时由 prefab 的 Text 节点单独绘制。
+      // 坐标按 480×853 实机截图量得后折算到 750×1334（buildBottomLabel 用绝对坐标）。
+      this.buildBottomLabel('炮塔', 12, 1260, 126, 22, '#e6e9ec')
+      this.buildBottomLabel('攻击×2', 134, 1260, 154, 22, '#f0d8c0')
+      this.buildBottomLabel('收益×2', 462.5, 1260, 153, 22, '#f0d8c0')
+      this.buildBottomLabel('商店', 612, 1260, 126, 22, '#e6e9ec')
+      this.buildBottomLabel('LV.1', 251, 1229, 248, 26, '#ffffff')
+      // 双侧道具计时器：原版显示剩余时长，未激活时恒为 00:00:00。
+      this.buildBottomLabel('00:00:00', 118, 1193, 140, 18, '#9fb3c0')
+      this.buildBottomLabel('00:00:00', 448, 1193, 140, 18, '#9fb3c0')
     }
     .width(UI_WIDTH * this.uiFactor)
-    .height(200 * this.uiFactor)
-    .position({ x: 0, y: UI_HEIGHT * this.uiFactor - 200 * this.uiFactor })
+    .height(UI_HEIGHT * this.uiFactor)
+    // 内部贴图已用 750×1334 绝对坐标（1185/1218…），Stack 原点必须归零，
+    // 否则会再叠加一次 1134 偏移把底栏画到屏幕外。
+    .position({ x: 0, y: 0 })
+  }
+
+  /** 底栏文字标签：贴图只有图标，Text 节点由代码按原版位置叠加。 */
+  @Builder
+  private buildBottomLabel(text: string, x: number, y: number, width: number, fontSize: number, color: string) {
+    Text(text)
+      .fontSize(fontSize * this.uiFactor)
+      .fontWeight(FontWeight.Bold)
+      .fontColor(color)
+      .textShadow({ radius: 2 * this.uiFactor, color: '#141c22', offsetX: 0, offsetY: 1 * this.uiFactor })
+      .textAlign(TextAlign.Center)
+      .width(width * this.uiFactor)
+      .position({ x: x * this.uiFactor, y: y * this.uiFactor })
+      .hitTestBehavior(HitTestMode.None)
   }
 
   private toggleSpeed(): void {
-    this.engine.setSpeed(this.speed === 1 ? 2 : 1);
+    const next = this.speed === 1 ? 2 : 1;
+    this.engine.setSpeed(next);
     this.syncUi();
+    this.showTip(`战斗速度 ${next}×`);
   }
 
   private togglePause(): void {

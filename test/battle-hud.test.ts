@@ -73,6 +73,29 @@ test('rebuilds the bottom bar from the original menu artwork', () => {
   // 倍速必须挂在 Turbo 贴图上
   assert.match(bottom, /button_turbo[.]png/);
   assert.match(bottom, /toggleSpeed\(\)/);
+  // 原版贴图不带文字，标签与道具倒计时由 Text 节点单独绘制。
+  for (const label of ['炮塔', '攻击×2', '收益×2', '商店', 'LV.1', '00:00:00']) {
+    assert.ok(bottom.includes(`'${label}'`), `missing bottom label: ${label}`);
+  }
+  assert.match(bottom, /buildBottomLabel/);
+  assert.doesNotMatch(bottom, /Text\(`\$\{this[.]speed\}[×x]`/);
+  // 内部贴图用 750×1334 绝对坐标，Stack 原点必须归零，否则底栏被画到屏幕外。
+  assert.match(bottom, /\.height\(UI_HEIGHT \* this[.]uiFactor\)[\s\S]*\.position\(\{ x: 0, y: 0 \}\)/);
+  assert.doesNotMatch(bottom, /y: UI_HEIGHT \* this[.]uiFactor - 200 \* this[.]uiFactor/);
+  // 标签同样用绝对坐标（原版截图量得：炮塔/攻击 1260、LV.1 1229、倒计时 1193）。
+  assert.match(bottom, /buildBottomLabel\('炮塔', 12, 1260/);
+  assert.match(bottom, /buildBottomLabel\('LV\.1', 251, 1229/);
+  assert.match(bottom, /buildBottomLabel\('00:00:00', 118, 1193/);
+});
+
+test('renders boss level nodes with the original gear icon instead of a blue ring', () => {
+  const top = battleBlock('private buildTopBar()', 'private topLevelNodes()');
+  // 当前非 Boss 关才叠 level_current 蓝色高亮圈；Boss 关直接显示橙/红齿轮。
+  assert.match(top, /if \(node[.]current && !node[.]isBoss\)/);
+  const nodes = battleBlock('private topLevelNodes()', 'private currentChapterEndLevel()');
+  assert.match(nodes, /isBoss: isBoss/);
+  assert.match(nodes, /showNumber: !passed && !isBoss/);
+  assert.match(BATTLE, /isBoss: boolean;/);
 });
 
 test('drops the standalone preparation page in favour of the original tray', () => {

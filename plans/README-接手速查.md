@@ -13,7 +13,7 @@
 
 ## 立刻要做的第一件事
 
-**真机截图对比验证**（用户暂时无真机，2026-11-29）。代码层面 P0 结算 / P1 HUD / P2 地图 / P3 浮动层 / P4 弹窗预警都已实现，`npm test` 96/96 且 `assembleHap` 成功；但按铁律"编译通过 ≠ 视觉一致"，必须实机截图逐屏对比原版才算还原。
+**真机截图对比验证**（用户暂时无真机，2026-11-29）。代码层面 P0 结算 / P1 HUD / P2 地图 / P3 浮动层 / P4 弹窗预警都已实现，`npm test` 97/97 且 `assembleHap` 成功；但按铁律"编译通过 ≠ 视觉一致"，必须实机截图逐屏对比原版才算还原。
 
 手机恢复无线调试后：
 1. Hokit WebTransfer 上传最新 HAP 并在手机端签名安装
@@ -41,7 +41,7 @@
 
 ```bash
 cd D:/my_projects/xbbxz/hm-xbbxz
-npm test                                     # 96 项回归
+npm test                                     # 97 项回归
 npm run verify:offline -- --out=../preview/offline-verify/<ts>   # 构建+包校验
 npm run verify:device -- --skip-install --target=192.168.3.175:33865 --out=../preview/<名称>
 ```
