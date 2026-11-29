@@ -16,6 +16,8 @@ import {
   TowerDefinition,
 } from './model';
 import { ProfileStore } from './storage';
+import { PlayerProfile } from './profile';
+import { levels } from './content';
 import { BattleRenderer } from './renderer';
 import { UI_HEIGHT, UI_ROOT, UI_WIDTH, uiScale } from '../ui/uiLayout';
 
@@ -32,6 +34,187 @@ const SOUND_FILES: Map<string, string> = new Map([
   ['victory', 'game_assets/audio/ui/level_pass.wav'],
   ['defeat', 'game_assets/audio/ui/level_faild.wav'],
 ]);
+
+/**
+ * 结算横幅几何（750×1334 设计稿，左上角原点）。
+ * 由 `entrance.prefab` 的 `Hint/Result/Pass|Fail` 反序列化得到：
+ * `left = rect.x`，`top = 1334 - rect.y - rect.height`。
+ */
+interface ResultFrame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface ResultLayout {
+  bg: ResultFrame;
+  title: ResultFrame;
+  flagL: ResultFrame;
+  flagR: ResultFrame;
+  wingL: ResultFrame;
+  wingR: ResultFrame;
+}
+
+/** 结算动画关键帧（秒），对应原版 DOTween 序列。 */
+export interface ResultTimeline {
+  duration: number;
+  alphaIn: number;
+  bgFrom: number;
+  bgTo: number;
+  bgScaleFrom: number;
+  bgScaleTo: number;
+  titleFrom: number;
+  titleTo: number;
+  titleScaleFrom: number;
+  titleScaleTo: number;
+  wingFrom: number;
+  wingTo: number;
+  wingFrom2: number;
+  wingTo2: number;
+  flagFrom: number;
+  flagTo: number;
+  flagFrom2: number;
+  flagTo2: number;
+  flagDropTo: number;
+  flagFadeIn: number;
+  fadeFrom: number;
+  fadeTo: number;
+}
+
+export interface ResultAnimation {
+  bg: number;
+  title: number;
+  wing: number;
+  flag: number;
+  flagDrop: number;
+  flagAlpha: number;
+  alpha: number;
+  rootAlpha: number;
+}
+
+const RESULT_LAYOUT_PASS: ResultLayout = {
+  bg: { x: 184, y: 414, w: 382, h: 156 },
+  title: { x: 190.5, y: 436.5, w: 369, h: 123 },
+  flagL: { x: 136.5, y: 407, w: 127, h: 110 },
+  flagR: { x: 486.5, y: 407, w: 127, h: 110 },
+  wingL: { x: 114.5, y: 442.5, w: 119, h: 107 },
+  wingR: { x: 516.5, y: 442.5, w: 119, h: 107 },
+};
+
+const RESULT_LAYOUT_FAIL: ResultLayout = {
+  bg: { x: 191.5, y: 379, w: 367, h: 164 },
+  title: { x: 186.5, y: 409, w: 377, h: 128 },
+  flagL: { x: 112.5, y: 387.5, w: 123, h: 107 },
+  flagR: { x: 514.5, y: 387.5, w: 123, h: 107 },
+  wingL: { x: 115, y: 419.5, w: 120, h: 107 },
+  wingR: { x: 515, y: 419.5, w: 120, h: 107 },
+};
+
+/** 通关：1.3833s。BG 0.70→1.00，Title 3.00→0.70，WIng / Flag 依次向两侧展开，末尾整体淡出。 */
+const RESULT_TIMELINE_PASS: ResultTimeline = {
+  duration: 1.3833,
+  alphaIn: 0.0667,
+  bgFrom: 0,
+  bgTo: 1.3833,
+  bgScaleFrom: 0.7,
+  bgScaleTo: 1,
+  titleFrom: 0,
+  titleTo: 1.3833,
+  titleScaleFrom: 3,
+  titleScaleTo: 0.7,
+  wingFrom: 0.15,
+  wingTo: 0.65,
+  wingFrom2: 0,
+  wingTo2: 50,
+  flagFrom: 0.3833,
+  flagTo: 0.85,
+  flagFrom2: 0,
+  flagTo2: 50,
+  flagDropTo: 30,
+  flagFadeIn: 0,
+  fadeFrom: 1.3833,
+  fadeTo: 1.3833,
+};
+
+/** 失败：1.0333s。BG 0.6→1.0，Title 0.6→1.0，Wing ±50→±210，Flag 淡入后淡出。 */
+const RESULT_TIMELINE_FAIL: ResultTimeline = {
+  duration: 1.0333,
+  alphaIn: 0.0667,
+  bgFrom: 0,
+  bgTo: 0.3167,
+  bgScaleFrom: 0.6,
+  bgScaleTo: 1,
+  titleFrom: 0.0667,
+  titleTo: 0.3833,
+  titleScaleFrom: 0.6,
+  titleScaleTo: 1,
+  wingFrom: 0.0667,
+  wingTo: 0.9167,
+  wingFrom2: 50,
+  wingTo2: 210,
+  flagFrom: 0.3,
+  flagTo: 0.9167,
+  flagFrom2: 0,
+  flagTo2: 0,
+  flagDropTo: 0,
+  flagFadeIn: 0.3,
+  fadeFrom: 1.0333,
+  fadeTo: 1.0333,
+};
+
+const RESULT_ANIM_START: ResultAnimation = {
+  bg: 0.7,
+  title: 3,
+  wing: 0,
+  flag: 0,
+  flagDrop: 0,
+  flagAlpha: 1,
+  alpha: 0,
+  rootAlpha: 1,
+};
+
+/** 原版失败后停顿 2s 再重开本关。 */
+const RESULT_RESTART_DELAY_MS = 2000;
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+function easeOutCubic(value: number): number {
+  const inverted = 1 - value;
+  return 1 - inverted * inverted * inverted;
+}
+
+/**
+ * 按秒采样结算动画，返回各节点的实时缩放 / 透明度 / 位移。
+ * 纯函数，`test/` 可直接对关键帧做回归。
+ */
+export function sampleResultAnimation(elapsed: number, timeline: ResultTimeline): ResultAnimation {
+  const bgT = clamp01((elapsed - timeline.bgFrom) / (timeline.bgTo - timeline.bgFrom));
+  const titleT = clamp01((elapsed - timeline.titleFrom) / (timeline.titleTo - timeline.titleFrom));
+  const wingT = clamp01((elapsed - timeline.wingFrom) / (timeline.wingTo - timeline.wingFrom));
+  const flagT = clamp01((elapsed - timeline.flagFrom) / (timeline.flagTo - timeline.flagFrom));
+  const fadeT = clamp01((elapsed - timeline.fadeFrom) / (timeline.fadeTo - timeline.fadeFrom));
+  return {
+    bg: timeline.bgScaleFrom + (timeline.bgScaleTo - timeline.bgScaleFrom) * easeOutCubic(bgT),
+    title: timeline.titleScaleFrom + (timeline.titleScaleTo - timeline.titleScaleFrom) * easeOutCubic(titleT),
+    wing: timeline.wingFrom2 + (timeline.wingTo2 - timeline.wingFrom2) * easeOutCubic(wingT),
+    flag: timeline.flagFrom2 + (timeline.flagTo2 - timeline.flagFrom2) * easeOutCubic(flagT),
+    flagDrop: timeline.flagDropTo * easeOutCubic(flagT),
+    flagAlpha: timeline.flagFadeIn > 0 ? clamp01(elapsed / timeline.flagFadeIn) : 1,
+    alpha: clamp01(elapsed / timeline.alphaIn),
+    rootAlpha: 1 - fadeT,
+  };
+}
+
+/** 原版结算横幅的时长（秒）：通关 1.3833s / 失败 1.0333s，供测试与文档引用。 */
+export const RESULT_DURATION_PASS: number = RESULT_TIMELINE_PASS.duration;
+export const RESULT_DURATION_FAIL: number = RESULT_TIMELINE_FAIL.duration;
+export const RESULT_PASS_TIMELINE: ResultTimeline = RESULT_TIMELINE_PASS;
+export const RESULT_FAIL_TIMELINE: ResultTimeline = RESULT_TIMELINE_FAIL;
+export const RESULT_PASS_FRAMES: ResultLayout = RESULT_LAYOUT_PASS;
+export const RESULT_FAIL_FRAMES: ResultLayout = RESULT_LAYOUT_FAIL;
 
 @Component
 export struct BattleView {
@@ -55,7 +238,7 @@ export struct BattleView {
   @State skillEnergy: number = 0;
   @State dragging: boolean = false;
   @State resultHandled: boolean = false;
-  @State resultStars: number = 0;
+  @State resultAnim: ResultAnimation = RESULT_ANIM_START;
   @State uiFactor: number = 1;
   @State left: number = 0;
   @State top: number = 0;
@@ -71,11 +254,17 @@ export struct BattleView {
   private loopId: number = 0;
   private loopRunning: boolean = false;
   private disposed: boolean = false;
+  private resultStart: number = 0;
+  private resultDriver: number = 0;
+  private resultRestartTimer: number = 0;
+  private resultAdvanced: boolean = false;
+  private profile: PlayerProfile = new PlayerProfile();
 
   aboutToAppear(): void {
     const context = getContext(this) as common.Context;
     this.store = new ProfileStore(context);
     const profile = this.store.load();
+    this.profile = profile;
     this.engine = this.createEngine(profile.coins);
     this.assets = new GameAssets(context);
     this.renderer = new BattleRenderer(this.canvasContext, this.assets);
@@ -92,6 +281,11 @@ export struct BattleView {
     if (this.loopId !== 0) {
       clearInterval(this.loopId);
       this.loopId = 0;
+    }
+    this.stopResultDriver();
+    if (this.resultRestartTimer !== 0) {
+      clearTimeout(this.resultRestartTimer);
+      this.resultRestartTimer = 0;
     }
     this.renderer?.releaseTowerAnimations();
     this.assets?.release();
@@ -538,89 +732,96 @@ export struct BattleView {
     .height('100%')
   }
 
+  /**
+   * 原版 `Hint/Result/Pass` 与 `Hint/Result/Fail` 的纯动画覆盖层。
+   *
+   * 坐标来源：`entrance.prefab` 反序列化（见 `plans/战斗与结算界面复刻计划.md` §3.7 / §3.8）。
+   * 原版设计分辨率 750×1334、左下角原点，Rect 为 `(x, y, w, h)`；
+   * 这里的 `top = 1334 - y - h`，`left` 直接取 `x`（`Pass` 子树不要做 pivot 平移修正）。
+   *
+   * 原版**没有**星星 / 奖励列表 / 下一关按钮：
+   * 通关播完 1.3833s 自动进下一关，失败播完 1.0333s 后隔 2s 自动重开本关。
+   */
   @Builder
   private buildResultOverlay() {
     Stack() {
       Rect()
         .width('100%')
         .height('100%')
-        .fill('#DD0B1217')
+        .fill('#66000000')
+
       Stack() {
-        Image($rawfile(this.resultArt('wing')))
-          .width(176 * this.uiFactor)
-          .height(154 * this.uiFactor)
-          .position({ x: -18 * this.uiFactor, y: 24 * this.uiFactor })
-        Image($rawfile(this.resultArt('wing')))
-          .width(176 * this.uiFactor)
-          .height(154 * this.uiFactor)
-          .position({ x: 462 * this.uiFactor, y: 24 * this.uiFactor })
-          .rotate({ angle: 180 })
+        // BG：金色顶边 + 紫色波浪横幅，scale 0.7→1.0
         Image($rawfile(this.resultArt('bg')))
-          .width(600 * this.uiFactor)
-          .height(180 * this.uiFactor)
-          .position({ x: 10 * this.uiFactor, y: 36 * this.uiFactor })
-        Image($rawfile(this.resultArt('title')))
-          .width(450 * this.uiFactor)
-          .height(98 * this.uiFactor)
-          .position({ x: 85 * this.uiFactor, y: 72 * this.uiFactor })
+          .width(this.resultLayout().bg.w * this.uiFactor)
+          .height(this.resultLayout().bg.h * this.uiFactor)
+          .position({
+            x: this.resultLayout().bg.x * this.uiFactor,
+            y: this.resultLayout().bg.y * this.uiFactor,
+          })
+          .scale({ x: this.resultAnim.bg, y: this.resultAnim.bg })
+          .opacity(this.resultAnim.alpha)
+
+        // 左右羽翼：从贴近横幅向两侧张开
+        Image($rawfile(this.resultArt('wing')))
+          .width(this.resultLayout().wingL.w * this.uiFactor)
+          .height(this.resultLayout().wingL.h * this.uiFactor)
+          .position({
+            x: (this.resultLayout().wingL.x - this.resultAnim.wing) * this.uiFactor,
+            y: this.resultLayout().wingL.y * this.uiFactor,
+          })
+          .scale({ x: -1, y: 1 })
+          .opacity(this.resultAnim.alpha)
+        Image($rawfile(this.resultArt('wing')))
+          .width(this.resultLayout().wingR.w * this.uiFactor)
+          .height(this.resultLayout().wingR.h * this.uiFactor)
+          .position({
+            x: (this.resultLayout().wingR.x + this.resultAnim.wing) * this.uiFactor,
+            y: this.resultLayout().wingR.y * this.uiFactor,
+          })
+          .opacity(this.resultAnim.alpha)
+
+        // 左右旗帜：先展开再下坠
         Image($rawfile(this.resultArt('flag')))
-          .width(104 * this.uiFactor)
-          .height(104 * this.uiFactor)
-          .position({ x: 20 * this.uiFactor, y: 4 * this.uiFactor })
+          .width(this.resultLayout().flagL.w * this.uiFactor)
+          .height(this.resultLayout().flagL.h * this.uiFactor)
+          .position({
+            x: (this.resultLayout().flagL.x - this.resultAnim.flag) * this.uiFactor,
+            y: (this.resultLayout().flagL.y + this.resultAnim.flagDrop) * this.uiFactor,
+          })
+          .scale({ x: -1, y: 1 })
+          .opacity(this.resultAnim.alpha * this.resultAnim.flagAlpha)
+        Image($rawfile(this.resultArt('flag')))
+          .width(this.resultLayout().flagR.w * this.uiFactor)
+          .height(this.resultLayout().flagR.h * this.uiFactor)
+          .position({
+            x: (this.resultLayout().flagR.x + this.resultAnim.flag) * this.uiFactor,
+            y: (this.resultLayout().flagR.y + this.resultAnim.flagDrop) * this.uiFactor,
+          })
+          .opacity(this.resultAnim.alpha * this.resultAnim.flagAlpha)
 
-        if (this.phase === 'victory') {
-          ForEach([0, 1, 2], (index: number) => {
-            Image($rawfile(`${UI_ROOT}/ui/window/worldmap/star.png`))
-              .width(74 * this.uiFactor)
-              .height(74 * this.uiFactor)
-              .position({ x: (191 + index * 84) * this.uiFactor, y: 236 * this.uiFactor })
-              .opacity(index < this.resultStars ? 1 : 0.2)
-          }, (index: number) => `result_star_${index}`)
-        }
-
-        Text(this.resultSummary())
-          .fontSize(25 * this.uiFactor)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#ffffff')
-          .position({ x: 310 * this.uiFactor, y: 330 * this.uiFactor })
-          .translate({ x: '-50%' })
-          .textShadow({ radius: 3 * this.uiFactor, color: '#173048', offsetX: 0, offsetY: 2 * this.uiFactor })
-
-        Stack() {
-          Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_master.png`))
-            .width(210 * this.uiFactor)
-            .height(66 * this.uiFactor)
-          Text('返回关卡')
-            .fontSize(25 * this.uiFactor)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#ffffff')
-        }
-        .width(210 * this.uiFactor)
-        .height(66 * this.uiFactor)
-        .position({ x: 78 * this.uiFactor, y: 398 * this.uiFactor })
-        .onClick(() => router.back())
-
-        Stack() {
-          Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_yellow.png`))
-            .width(210 * this.uiFactor)
-            .height(66 * this.uiFactor)
-          Text(this.phase === 'victory' ? '再来一次' : '重新挑战')
-            .fontSize(25 * this.uiFactor)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#ffffff')
-            .textShadow({ radius: 2 * this.uiFactor, color: '#7c4800', offsetX: 0, offsetY: 1 * this.uiFactor })
-        }
-        .width(210 * this.uiFactor)
-        .height(66 * this.uiFactor)
-        .position({ x: 332 * this.uiFactor, y: 398 * this.uiFactor })
-        .onClick(() => this.restartBattle())
+        // 标题：通关从 3.0 缩回 0.7，失败从 0.6 放大到 1.0
+        Image($rawfile(this.resultArt('title')))
+          .width(this.resultLayout().title.w * this.uiFactor)
+          .height(this.resultLayout().title.h * this.uiFactor)
+          .position({
+            x: this.resultLayout().title.x * this.uiFactor,
+            y: this.resultLayout().title.y * this.uiFactor,
+          })
+          .scale({ x: this.resultAnim.title, y: this.resultAnim.title })
+          .opacity(this.resultAnim.alpha)
       }
-      .width(620 * this.uiFactor)
-      .height(490 * this.uiFactor)
-      .position({ x: 65 * this.uiFactor, y: 400 * this.uiFactor })
+      .width(UI_WIDTH * this.uiFactor)
+      .height(UI_HEIGHT * this.uiFactor)
+      .opacity(this.resultAnim.rootAlpha)
+      .hitTestBehavior(HitTestMode.None)
     }
     .width('100%')
     .height('100%')
+    .onClick(() => {
+      // 原版没有按钮；点击只用来跳过余下动画，不会改变结算结果。
+      this.skipResultAnimation();
+    })
   }
 
   private mergeSelectedTower(): void {
@@ -671,10 +872,97 @@ export struct BattleView {
     return `${UI_ROOT}/ui/window/level/${prefix}_${name}.png`;
   }
 
-  private resultSummary(): string {
-    return this.phase === 'victory'
-      ? `剩余生命 ${this.lives} · 金币 ${this.gold}`
-      : `坚持到第 ${this.wave} 波`;
+  /**
+   * 结算横幅节点在 750×1334 画布上的位置（LEFT-TOP 原点，单位与设计稿一致）。
+   *
+   * | 节点 | 通关 Pass | 失败 Fail |
+   * |---|---|---|
+   * | BG    | 184, 414, 382×156 | 191.5, 379, 367×164 |
+   * | Title | 190.5, 436.5, 369×123 | 186.5, 409, 377×128 |
+   * | Flag L/R | 136.5 / 486.5, 407, 127×110 | 112.5 / 514.5, 387.5, 123×107 |
+   * | WIng L/R | 114.5 / 516.5, 442.5, 119×107 | 115 / 515, 419.5, 120×107 |
+   */
+  private resultLayout(): ResultLayout {
+    return this.phase === 'victory' ? RESULT_LAYOUT_PASS : RESULT_LAYOUT_FAIL;
+  }
+
+  /** 动画关键帧时间点（秒），与原版 DOTween 序列一一对应。 */
+  private resultTimeline(): ResultTimeline {
+    return this.phase === 'victory' ? RESULT_TIMELINE_PASS : RESULT_TIMELINE_FAIL;
+  }
+
+  private startResultAnimation(): void {
+    this.resultStart = Date.now();
+    this.resultAnim = RESULT_ANIM_START;
+    this.stopResultDriver();
+    // 约 30fps 驱动：结算曲线只有 1~2s，无需 60fps。
+    this.resultDriver = setInterval(() => this.tickResultAnimation(), 33);
+  }
+
+  private stopResultDriver(): void {
+    if (this.resultDriver !== 0) {
+      clearInterval(this.resultDriver);
+      this.resultDriver = 0;
+    }
+  }
+
+  private tickResultAnimation(): void {
+    const phase = this.phase;
+    if (phase !== 'victory' && phase !== 'defeat') {
+      this.stopResultDriver();
+      this.resultHandled = false;
+      return;
+    }
+    const elapsed = (Date.now() - this.resultStart) / 1000;
+    this.resultAnim = this.sampleResultAnimation(elapsed, this.resultTimeline());
+    if (elapsed >= this.resultTimeline().duration) {
+      this.finishResultAnimation();
+    }
+  }
+
+  private skipResultAnimation(): void {
+    this.resultAnim = this.sampleResultAnimation(this.resultTimeline().duration, this.resultTimeline());
+    this.finishResultAnimation();
+  }
+
+  /** 曲线播完后的原版行为：通关进下一关，失败重开本关。 */
+  private finishResultAnimation(): void {
+    this.stopResultDriver();
+    if (this.resultAdvanced) {
+      return;
+    }
+    this.resultAdvanced = true;
+    if (this.phase === 'victory') {
+      this.advanceToNextLevel();
+    } else if (this.phase === 'defeat') {
+      // 原版通关失败后停顿 2s 再重开本关（`LuaTimer.Add(2000, restart)`）。
+      this.resultRestartTimer = setTimeout(() => {
+        this.resultRestartTimer = 0;
+        if (!this.disposed && this.phase === 'defeat') {
+          this.restartBattle();
+        }
+      }, RESULT_RESTART_DELAY_MS);
+    }
+  }
+
+  /** 原版通关后直接进入下一关；到最后一关则返回关卡选择。 */
+  private advanceToNextLevel(): void {
+    const current = this.level.originalLevelId ?? 0;
+    const next = levels.find((item: LevelDefinition) => (item.originalLevelId ?? 0) === current + 1);
+    if (!next) {
+      router.back();
+      return;
+    }
+    this.profile.unlockedLevel = Math.max(this.profile.unlockedLevel, current + 2);
+    router.replaceUrl({ url: 'pages/Battle', params: { levelId: next.id } });
+  }
+
+  /**
+   * 按秒采样结算动画，返回各节点的实时缩放/透明度/位移。
+   * 具体曲线在模块级 `sampleResultAnimation`，方便 `test/` 直接对关键帧回归。
+   */
+  private sampleResultAnimation(elapsed: number, timeline: ResultTimeline): ResultAnimation {
+    return sampleResultAnimation(elapsed, timeline);
   }
 
   private updateLayout(): void {
@@ -819,9 +1107,15 @@ export struct BattleView {
   }
 
   private restartBattle(): void {
-    this.engine = this.createEngine(this.gold);
+    this.stopResultDriver();
+    if (this.resultRestartTimer !== 0) {
+      clearTimeout(this.resultRestartTimer);
+      this.resultRestartTimer = 0;
+    }
+    this.engine = this.createEngine(this.level.startingCoins);
     this.resultHandled = false;
-    this.resultStars = 0;
+    this.resultAdvanced = false;
+    this.resultAnim = RESULT_ANIM_START;
     this.dragging = false;
     this.lastTimestamp = 0;
     this.renderer?.resetHeroAnimation();
@@ -852,19 +1146,19 @@ export struct BattleView {
       return;
     }
     this.resultHandled = true;
+    this.resultAdvanced = false;
+    // 原版结算就是一段动画：立刻起播，播完自动进下一关 / 重开本关。
+    this.startResultAnimation();
     const store = this.store;
     if (!store) {
-      this.resultStars = 0;
       return;
     }
     const profile = store.load();
     profile.coins = this.gold;
     if (this.phase === 'victory') {
+      // 星级仍按原版规则记账（满命 3 星 / 存活 2 星），只是不再画在结算界面上。
       const stars = this.lives >= this.level.startLives ? 3 : this.lives > 0 ? 2 : 1;
-      this.resultStars = stars;
       profile.recordVictory(this.level.id, stars, this.lives, this.gold);
-    } else {
-      this.resultStars = 0;
     }
     store.save(profile).catch((error: BusinessError) => {
       console.warn(`Unable to save battle result: ${error.code}`);

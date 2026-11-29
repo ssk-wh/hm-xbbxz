@@ -156,7 +156,6 @@ test('builds every battle HUD section from recovered artwork', () => {
     'ui/window/level/hint_fail_title.png',
     'ui/window/level/hint_fail_wing.png',
     'ui/window/level/hint_fail_flag.png',
-    'ui/window/worldmap/star.png',
   ];
   for (const asset of assets) {
     assert.ok(existsSync(`${RAW}/${UI_ROOT}/${asset}`), asset);
@@ -172,7 +171,6 @@ test('builds every battle HUD section from recovered artwork', () => {
   assert.match(battle, /skillEnergy \/ MAX_SKILL_ENERGY/);
   assert.match(battle, /createEngine\(profile[.]coins\)/);
   assert.match(battle, /saveCoins\(this[.]engine[.]gold\)/);
-  assert.match(battle, /resultStars/);
   assert.match(battle, /HitTestMode[.]Transparent/);
   assert.doesNotMatch(battle, /Button\('开始战斗'\)/);
   assert.doesNotMatch(battle, /[.]onClick\(\(\) => \{\s*(?:const|let|var)\s/);
