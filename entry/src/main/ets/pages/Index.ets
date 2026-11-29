@@ -8,8 +8,9 @@ import { PlayerProfile } from '../game/profile';
 import { ProfileStore } from '../game/storage';
 import { UI_HEIGHT, UI_ROOT, UI_WIDTH, UiRect, formatCoins, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait } from '../ui/uiLayout';
 import { CODEX_CELL_COUNT, CODEX_GRID, MORE_DRAWER_BUTTON, SETTINGS_PILL, SETTINGS_ROWS, SKILL_ROW_HEIGHT, SettingsRowDefinition, codexCellRect, panelCloseRect, panelContentRect, panelFrame, panelOrigin, panelRibbonRect, skillRowMetric } from '../ui/panelLayout';
+import { OfflineIncome, computeOfflineIncome, emptyOfflineIncome, formatOfflineDuration } from '../game/offlineIncome';
 
-type EntrancePanel = '' | 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade' | 'codex';
+type EntrancePanel = '' | 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade' | 'codex' | 'offline';
 
 /** 情报归档：一种敌人及其首次出现关卡（首次出现关卡小于等于已解锁关卡即视为已知）。 */
 interface EnemyCodexRow {
@@ -31,6 +32,8 @@ struct Index {
   @State private selectedLevel: number = 1;
   @State private panel: EntrancePanel = '';
   @State private moreOpen: boolean = false;
+  /** 主菜单打开时结算出的离线收益；coins 为 0 表示没有弹窗。 */
+  @State private offline: OfflineIncome = emptyOfflineIncome();
   @State private codexPage: number = 0;
   @State private tip: string = '';
   @State private uiFactor: number = 1;
@@ -40,6 +43,12 @@ struct Index {
   private store: ProfileStore | undefined;
   /** 敌人首次出现关卡只算一次（1800 关 × 每关多条波次，不能每帧重算）。 */
   private codexOrder: EnemyCodexRow[] | undefined;
+
+  onPageHide(): void {
+    // 离开主菜单（进战斗、切后台）时记录时间，下次回主菜单结算离线收益。
+    this.profile.lastSeenAt = Date.now();
+    this.saveProfile();
+  }
 
   aboutToAppear(): void {
     this.store = new ProfileStore(getContext(this) as common.Context);
@@ -52,7 +61,30 @@ struct Index {
     AppStorage.set('worldChapter', this.selectedChapter);
     const chapter = this.currentChapter();
     this.selectedLevel = Math.max(chapter.startLevel, Math.min(this.profile.unlockedLevel, chapter.endLevel));
+    this.settleOfflineIncome();
     this.updateLayout();
+  }
+
+  /** 原版 `ui/window/offline`：离开 ≥5 分钟回主菜单时弹出离线收益。 */
+  private settleOfflineIncome(): void {
+    const pending = computeOfflineIncome(this.profile.lastSeenAt, Date.now(), Math.max(1, this.profile.unlockedLevel));
+    this.profile.lastSeenAt = Date.now();
+    this.saveProfile();
+    if (pending.coins > 0) {
+      this.offline = pending;
+      this.panel = 'offline';
+    }
+  }
+
+  /** 领取离线收益：直接入账（离线版没有广告三倍）。 */
+  private claimOfflineIncome(): void {
+    const amount = this.offline.coins;
+    if (amount > 0) {
+      this.profile.coins += amount;
+      this.saveProfile();
+    }
+    this.offline = emptyOfflineIncome();
+    this.panel = '';
   }
 
   build() {
@@ -576,7 +608,9 @@ struct Index {
             this.panel = '';
           })
 
-        if (this.panel === 'skill') {
+        if (this.panel === 'offline') {
+          this.buildOfflinePanel()
+        } else if (this.panel === 'skill') {
           this.buildSkillPanel()
         } else if (this.panel === 'settings') {
           this.buildSettingsPanel()
@@ -715,6 +749,79 @@ struct Index {
     .height(panelContentRect('settings').height * this.uiFactor)
     .position({ x: panelContentRect('settings').x * this.uiFactor, y: panelContentRect('settings').y * this.uiFactor })
     .padding({ left: 12 * this.uiFactor, right: 12 * this.uiFactor, top: 6 * this.uiFactor })
+  }
+
+  @Builder
+  private buildOfflinePanel() {
+    // 原版离线收益弹窗（1080×2340 实拍 orig_main 同源）：紫色内容块 + 金币 + 领取按钮。
+    Column() {
+      Column() {
+        Text('离线期间你获得了')
+          .width('100%')
+          .textAlign(TextAlign.Center)
+          .fontSize(30 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#33304d')
+          .margin({ top: 6 * this.uiFactor })
+
+        Stack() {
+          Column()
+            .width(150 * this.uiFactor)
+            .height(150 * this.uiFactor)
+            .backgroundColor('#f7d978')
+            .borderRadius(22 * this.uiFactor)
+            .border({ width: 5 * this.uiFactor, color: '#b96bd8' })
+          Text(`x${this.offline.coins}`)
+            .fontSize(34 * this.uiFactor)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#5a3a00')
+            .textShadow({ radius: 4 * this.uiFactor, color: '#fff4c2', offsetX: 0, offsetY: 2 * this.uiFactor })
+            .offset({ y: 44 * this.uiFactor })
+        }
+        .width(150 * this.uiFactor)
+        .height(132 * this.uiFactor)
+        .margin({ top: 24 * this.uiFactor })
+
+        Text(`离开 ${formatOfflineDuration(this.offline.seconds)} · 每分钟 ${this.offline.rate.toFixed(2)} 金币`)
+          .width('100%')
+          .textAlign(TextAlign.Center)
+          .fontSize(22 * this.uiFactor)
+          .fontColor('#5b5478')
+          .margin({ top: 14 * this.uiFactor })
+
+        if (this.offline.capped) {
+          Text('离线收益最多累计 4 小时')
+            .width('100%')
+            .textAlign(TextAlign.Center)
+            .fontSize(21 * this.uiFactor)
+            .fontColor('#8a5a2a')
+        }
+
+        Text('领取')
+          .width(422 * this.uiFactor)
+          .height(96 * this.uiFactor)
+          .textAlign(TextAlign.Center)
+          .fontSize(38 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#453000')
+          .textShadow({ radius: 4 * this.uiFactor, color: '#fff0b8', offsetX: 0, offsetY: 3 * this.uiFactor })
+          .backgroundColor('#ffcf4a')
+          .borderRadius(26 * this.uiFactor)
+          .border({ width: 4 * this.uiFactor, color: '#c58a12' })
+          .margin({ top: 20 * this.uiFactor })
+          .onClick(() => this.claimOfflineIncome())
+      }
+      .width('100%')
+      .height(352 * this.uiFactor)
+      .backgroundColor('#cfcbe6')
+      .borderRadius(24 * this.uiFactor)
+      .border({ width: 3 * this.uiFactor, color: '#9f9ac8' })
+      .padding({ left: 14 * this.uiFactor, right: 14 * this.uiFactor })
+    }
+    .width(panelContentRect('offline').width * this.uiFactor)
+    .height(panelContentRect('offline').height * this.uiFactor)
+    .position({ x: panelContentRect('offline').x * this.uiFactor, y: panelContentRect('offline').y * this.uiFactor })
+    .padding({ top: 6 * this.uiFactor })
   }
 
   @Builder
@@ -916,6 +1023,9 @@ struct Index {
     }
     if (this.panel === 'codex') {
       return '情报归档';
+    }
+    if (this.panel === 'offline') {
+      return '离线收益';
     }
     return '炮塔图鉴';
   }

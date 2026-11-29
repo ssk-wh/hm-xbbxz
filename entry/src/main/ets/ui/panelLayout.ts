@@ -12,7 +12,7 @@ import { UiRect, UiSize } from './uiLayout';
  *   - 关闭按钮  技能 358..398 → 边长 40 → 69
  * 逐屏像素表见 plans 索引 §3 的 D16/D17/D18。
  */
-export type PanelName = 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade' | 'codex';
+export type PanelName = 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade' | 'codex' | 'offline';
 
 export interface PanelFrame {
   /** 窗口宽（设计单位）。 */
@@ -40,6 +40,8 @@ export const PANEL_FRAMES: Record<PanelName, PanelFrame> = {
   shop: { width: 646, height: 620, ribbonWidth: 250, ribbonHeight: 66, closeSize: 69, closeInset: 10, contentTop: 88, contentInset: 24 },
   upgrade: { width: 650, height: 860, ribbonWidth: 326, ribbonHeight: 66, closeSize: 69, closeInset: 10, contentTop: 92, contentInset: 24 },
   codex: { width: 646, height: 800, ribbonWidth: 300, ribbonHeight: 70, closeSize: 69, closeInset: 10, contentTop: 92, contentInset: 24 },
+  // 离线收益：实拍 `orig_main` 同源弹窗（1080×2340）左侧 77、右侧 684、上 462、下 918 → 约 610×460。
+  offline: { width: 620, height: 470, ribbonWidth: 300, ribbonHeight: 66, closeSize: 69, closeInset: 10, contentTop: 86, contentInset: 20 },
 };
 
 export function panelFrame(panel: string): PanelFrame {
@@ -54,6 +56,9 @@ export function panelFrame(panel: string): PanelFrame {
   }
   if (panel === 'codex') {
     return PANEL_FRAMES.codex;
+  }
+  if (panel === 'offline') {
+    return PANEL_FRAMES.offline;
   }
   if (panel === 'hero') {
     return PANEL_FRAMES.hero;
