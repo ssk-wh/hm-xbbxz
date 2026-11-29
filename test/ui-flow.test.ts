@@ -110,6 +110,18 @@ test('ships complete RGBA UI Spine loops with undistorted hero previews', () => 
   assert.match(entrance, /buildHeroAnimation/);
 });
 
+test('keeps entrance decoration from blocking the construct button hit area', () => {
+  const entrance = readFileSync('entry/src/main/ets/pages/Index.ets', 'utf8');
+  // boarder.png 是覆盖整屏底部的装饰图，默认参与命中测试会抢走底部按钮的点击。
+  const boarders = entrance.match(/Image\(\$rawfile\(`\$\{UI_ROOT\}\/ui\/window\/entrance\/boarder[.]png`\)\)[\s\S]*?(?=\n\s{6}Image|\n\s{2}[})])/g) ?? [];
+  assert.equal(boarders.length, 2);
+  for (const boarder of boarders) {
+    assert.match(boarder, /[.]hitTestBehavior\(HitTestMode[.]None\)/);
+  }
+  // “开始第 N 关”文字是玩家实际看到的入口，必须自身可点，而不只是靠下层按钮。
+  assert.match(entrance, /Text\(`开始第 \$\{this[.]selectedLevel\} 关`\)[\s\S]*?[.]onClick\(\(\) => this[.]startSelectedLevel\(\)\)/);
+});
+
 test('uses ArkTS supported component state and builder syntax', () => {
   for (const name of ['Index', 'WorldMap']) {
     const source = readFileSync(`entry/src/main/ets/pages/${name}.ets`, 'utf8');

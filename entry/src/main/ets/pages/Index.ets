@@ -80,6 +80,7 @@ struct Index {
         .height(222 * this.uiFactor)
         .objectFit(ImageFit.Fill)
         .position({ x: 0, y: 0 })
+        .hitTestBehavior(HitTestMode.None)
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/boarder.png`))
         .width('100%')
         .height(222 * this.uiFactor)
@@ -87,6 +88,7 @@ struct Index {
         .position({ x: 0, y: '100%' })
         .translate({ y: '-100%' })
         .rotate({ angle: 180 })
+        .hitTestBehavior(HitTestMode.None)
     }
     .width('100%')
     .height('100%')
@@ -298,6 +300,7 @@ struct Index {
       .padding({ left: 18 * this.uiFactor, right: 18 * this.uiFactor, top: 6 * this.uiFactor, bottom: 6 * this.uiFactor })
       .position({ x: 375 * this.uiFactor, y: 1128 * this.uiFactor })
       .translate({ x: '-50%' })
+      .onClick(() => this.startSelectedLevel())
 
     Stack() {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_construct.png`))
