@@ -272,6 +272,7 @@ export interface BattleSnapshot {
 
 export type BattleEventKind =
   | 'build'
+  | 'card'
   | 'merge'
   | 'sell'
   | 'shoot'

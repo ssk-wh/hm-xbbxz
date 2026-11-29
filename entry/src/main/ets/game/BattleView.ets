@@ -73,6 +73,8 @@ const SOUND_FILES: Map<string, string> = new Map([
 /** 炮塔槽栏中的一个格子。 */
 export interface BuildTrayEntry {
   index: number;
+  /** 槽栏里这张卡的 id；空格子为空串。 */
+  cardId: string;
   towerId: string;
   asset: string;
   level: number;
@@ -818,7 +820,7 @@ export struct BattleView {
         .width(248 * this.uiFactor)
         .height(87 * this.uiFactor)
         .position({ x: 251 * this.uiFactor, y: (1211 + this.bottomOffset()) * this.uiFactor })
-        .onClick(() => this.toggleBuildTray())
+        .onClick(() => this.createTowerCard())
 
       Stack() {
         Image($rawfile(`${UI_ROOT}/ui/window/entrance/coin_bg.png`))
@@ -917,11 +919,6 @@ export struct BattleView {
       this.engine.castSkill(skill.id);
       this.syncUi();
     }
-  }
-
-  private toggleBuildTray(): void {
-    this.showBuildTray = !this.showBuildTray;
-    this.syncUi();
   }
 
   private toggleTowerBook(): void {
@@ -1067,32 +1064,106 @@ export struct BattleView {
       x: trayPadAt(this.designHeight, entry.index).x * this.uiFactor,
       y: trayPadAt(this.designHeight, entry.index).y * this.uiFactor,
     })
-    .onClick(() => {
-      if (entry.towerId.length > 0) {
-        this.engine.selectBuild(entry.towerId);
-      }
-      this.syncUi();
-    })
+    .gesture(
+      PanGesture({ fingers: 1, distance: 4 })
+        .onActionStart(() => {
+          const origin = trayPadAt(this.designHeight, entry.index);
+          this.onCardDragStart(entry, origin.x, origin.y);
+        })
+        .onActionUpdate((event: GestureEvent) => {
+          const origin = trayPadAt(this.designHeight, entry.index);
+          this.onCardDragMove(origin.x, origin.y, event.offsetX, event.offsetY);
+        })
+        .onActionEnd((event: GestureEvent) => {
+          const origin = trayPadAt(this.designHeight, entry.index);
+          this.onCardDragEnd(origin.x, origin.y, event.offsetX, event.offsetY);
+        })
+        .onActionCancel(() => {
+          this.engine.cancelCardDrag();
+          this.syncUi();
+        }),
+    )
   }
 
   /**
-   * 炮塔槽栏内容：按原版共有 15 格，前 N 格放可建造的炮塔，其余是深色空格。
+   * 炮塔槽栏内容：15 格，前 N 格是建塔按钮生成的炮塔卡，其余是深色空格。
    *
-   * 原版槽位里装的是一张张「炮塔卡」（同名塔会有多张），离线版没有卡牌背包，
-   * 这里按炮塔种类填充，数量受 `TRAY_CAPACITY` 限制；差异记在 plans 索引 D33。
+   * 卡来自 `engine.cards`（创建时扣金币），拖到地图底座上才变成炮塔。
    */
   private buildTrayEntries(): BuildTrayEntry[] {
     const entries: BuildTrayEntry[] = [];
+    const cards = this.engine.cards;
     for (let index = 0; index < TRAY_CAPACITY; index++) {
-      const definition = index < this.towerDefinitions.length ? this.towerDefinitions[index] : undefined;
+      const card = index < cards.length ? cards[index] : undefined;
+      const definition = card
+        ? this.towerDefinitions.find((item) => item.id === card.definitionId)
+        : undefined;
       entries.push({
         index: index,
+        cardId: card ? card.id : '',
         towerId: definition ? definition.id : '',
         asset: definition ? definition.asset : '',
-        level: definition ? 1 : 0,
+        level: card ? card.level : 0,
       });
     }
     return entries;
+  }
+
+  /** 底栏中间按钮：花金币建一张当前系列的 Lv.1 炮塔卡。 */
+  private createTowerCard(): void {
+    if (!this.engine.createTowerCard()) {
+      const full = this.engine.cards.length >= TRAY_CAPACITY;
+      this.showTip(full ? '炮塔槽位已满' : '金币不足，暂时无法建造');
+      this.syncUi();
+      return;
+    }
+    this.syncUi();
+  }
+
+  /** 拖动槽栏卡：开始。 */
+  private onCardDragStart(entry: BuildTrayEntry, padX: number, padY: number): void {
+    if (entry.cardId.length === 0 || !this.renderer) {
+      return;
+    }
+    const point = this.renderer.toWorld(
+      (padX + TRAY_PAD_WIDTH / 2) * this.uiFactor,
+      (padY + TRAY_PAD_HEIGHT / 2) * this.uiFactor,
+    );
+    if (this.engine.beginCardDrag(entry.cardId, point.x, point.y)) {
+      this.syncUi();
+    }
+  }
+
+  /** 拖动槽栏卡：更新幽灵塔位置。 */
+  private onCardDragMove(padX: number, padY: number, offsetX: number, offsetY: number): void {
+    if (!this.renderer || !this.engine.cardDrag) {
+      return;
+    }
+    const point = this.renderer.toWorld(
+      (padX + TRAY_PAD_WIDTH / 2) * this.uiFactor + offsetX,
+      (padY + TRAY_PAD_HEIGHT / 2) * this.uiFactor + offsetY,
+    );
+    this.engine.updateCardDrag(point.x, point.y);
+  }
+
+  /** 拖动槽栏卡：松手后落到最近的底座（≤ 52 关卡单位）。 */
+  private onCardDragEnd(padX: number, padY: number, offsetX: number, offsetY: number): void {
+    if (!this.renderer || !this.engine.cardDrag) {
+      return;
+    }
+    const point = this.renderer.toWorld(
+      (padX + TRAY_PAD_WIDTH / 2) * this.uiFactor + offsetX,
+      (padY + TRAY_PAD_HEIGHT / 2) * this.uiFactor + offsetY,
+    );
+    const slotId = this.findNearestSlot(point);
+    const placed = slotId.length > 0 ? this.engine.dropCardAt(slotId) : false;
+    if (!placed) {
+      this.engine.cancelCardDrag();
+      if (slotId.length > 0) {
+        this.showTip('只有同类型同等级的炮塔才能合并');
+      }
+    }
+    this.syncUi();
   }
 
   @Builder

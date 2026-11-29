@@ -63,6 +63,26 @@ const DEFAULT_HP_HEIGHT = 33;
 /** 伤害数字比血条再高一点，避免互相遮挡。 */
 const DAMAGE_OFFSET_Y = 14;
 
+/**
+ * 炮塔槽栏容量（5 列 × 3 行），与 `ui/trayLayout.ts` 的 `TRAY_CAPACITY` 必须一致。
+ * 引擎不 import UI 模块避免依赖倒挂，两处一致性由 `test/tower-cards.test.ts` 守护。
+ */
+export const ENGINE_TRAY_CAPACITY = 15;
+
+/** 槽栏里的一张炮塔卡：建塔按钮生成，拖到地图底座上才变成真正的炮塔。 */
+export interface TowerCard {
+  id: string;
+  definitionId: string;
+  level: number;
+}
+
+/** 正在被拖动的卡与指针位置（关卡坐标），供渲染层画跟随手指的幽灵塔。 */
+export interface CardDragState {
+  cardId: string;
+  x: number;
+  y: number;
+}
+
 export interface AttackDamage {
   amount: number;
   critical: boolean;
@@ -103,6 +123,15 @@ export class GameEngine {
   speed: number = 1;
   selectedSlotId: string = '';
   selectedBuildId: string = '';
+  /** 槽栏里的炮塔卡（按创建顺序）。 */
+  readonly cards: TowerCard[] = [];
+  /** 正在拖动的卡；undefined 表示没有拖拽。 */
+  cardDrag: CardDragState | undefined = undefined;
+  /** 系列 → 已锁定的塔种（原版每个系列同一时间只出一种塔）。 */
+  private seriesLocks: Map<string, string> = new Map();
+  /** 建塔按钮按系列轮换（机枪 → 喷射 → 剧毒 → 冰冻）。 */
+  private seriesCursor: number = 0;
+  private cardSequence: number = 0;
   enemies: Enemy[] = [];
   towers: Tower[] = [];
   projectiles: Projectile[] = [];
@@ -399,6 +428,173 @@ export class GameEngine {
   setSpeed(speed: number): void {
     if (speed === 1 || speed === 2) {
       this.speed = speed;
+    }
+  }
+
+  /** 建一张卡需要的金币（原版建塔价 = 关卡基础金币）。 */
+  get buildCost(): number {
+    return this.level.coinCost;
+  }
+
+  /** 炮塔的系列键（原版 `card.type`，缺省当作同一个系列）。 */
+  private seriesKeyOf(definition: TowerDefinition): string {
+    return definition.series === undefined ? '' : `${definition.series}`;
+  }
+
+  /** 系列轮换顺序：按炮塔定义里首次出现的顺序取去重后的系列键。 */
+  private seriesOrder(): string[] {
+    const order: string[] = [];
+    for (const definition of this.towerDefinitions) {
+      const key = this.seriesKeyOf(definition);
+      if (order.indexOf(key) < 0) {
+        order.push(key);
+      }
+    }
+    return order;
+  }
+
+  /** 某系列该造的塔种：已锁定就用锁定的，否则取该系列第一张。 */
+  private definitionForSeries(series: string): TowerDefinition | undefined {
+    const locked = this.seriesLocks.get(series);
+    if (locked !== undefined) {
+      return this.towerMap.get(locked);
+    }
+    for (const definition of this.towerDefinitions) {
+      if (this.seriesKeyOf(definition) === series) {
+        return definition;
+      }
+    }
+    return undefined;
+  }
+
+  /** 当前轮到的系列。 */
+  private currentSeries(): string {
+    const order = this.seriesOrder();
+    if (order.length === 0) {
+      return '';
+    }
+    return order[this.seriesCursor % order.length];
+  }
+
+  /**
+   * 建塔按钮：按当前系列生成一张 Lv.1 卡放进槽栏。
+   *
+   * 规则见 `openspec/changes/2026-11-29-tower-build-drag-merge`：
+   * - 每个系列同一时间只出一种塔种，首次建该系列时锁定；
+   * - 金币不足或槽栏已满都不生成、也不扣钱；
+   * - 生成的仍是卡，拖到地图底座上才变成炮塔。
+   */
+  createTowerCard(): boolean {
+    if (this.phase === 'victory' || this.phase === 'defeat') {
+      return false;
+    }
+    if (this.cards.length >= ENGINE_TRAY_CAPACITY) {
+      return false;
+    }
+    const series = this.currentSeries();
+    const definition = series.length > 0 ? this.definitionForSeries(series) : undefined;
+    if (!definition) {
+      return false;
+    }
+    if (this.gold < this.buildCost) {
+      return false;
+    }
+    this.gold -= this.buildCost;
+    if (!this.seriesLocks.has(series)) {
+      this.seriesLocks.set(series, definition.id);
+    }
+    this.cardSequence++;
+    this.cards.push({ id: `card_${this.cardSequence}`, definitionId: definition.id, level: 1 });
+    const order = this.seriesOrder();
+    if (order.length > 0) {
+      this.seriesCursor = (this.seriesCursor + 1) % order.length;
+    }
+    this.emit('card', 0, 0, 1, definition.name);
+    return true;
+  }
+
+  /** 槽栏里某张卡；不存在返回 undefined。 */
+  getCard(cardId: string): TowerCard | undefined {
+    return this.cards.find((card) => card.id === cardId);
+  }
+
+  /** 开始拖动槽栏里的卡。 */
+  beginCardDrag(cardId: string, x: number, y: number): boolean {
+    if (this.phase === 'victory' || this.phase === 'defeat') {
+      return false;
+    }
+    if (!this.getCard(cardId)) {
+      return false;
+    }
+    this.cardDrag = { cardId: cardId, x: x, y: y };
+    this.selectedSlotId = '';
+    this.selectedBuildId = '';
+    return true;
+  }
+
+  updateCardDrag(x: number, y: number): void {
+    if (this.cardDrag) {
+      this.cardDrag = { cardId: this.cardDrag.cardId, x: x, y: y };
+    }
+  }
+
+  cancelCardDrag(): void {
+    this.cardDrag = undefined;
+  }
+
+  /**
+   * 松开拖动的卡，落在 `slotId` 上：
+   * - 空底座 → 直接建塔（卡消失，塔等级 = 卡等级）；
+   * - 同类型同等级且未满级 → 合并，目标等级 +1、卡消失；
+   * - 其它情况 → 不处理，卡回到槽栏。
+   */
+  dropCardAt(slotId: string): boolean {
+    const drag = this.cardDrag;
+    if (!drag) {
+      return false;
+    }
+    this.cardDrag = undefined;
+    const card = this.getCard(drag.cardId);
+    const slot = this.getSlot(slotId);
+    if (!card || !slot) {
+      return false;
+    }
+    const definition = this.towerMap.get(card.definitionId);
+    if (!definition) {
+      return false;
+    }
+    const existing = this.getTowerAt(slotId);
+    if (existing) {
+      const canMerge = existing.definitionId === card.definitionId
+        && existing.level === card.level
+        && existing.level < definition.maxLevel;
+      if (!canMerge) {
+        return false;
+      }
+      existing.level++;
+      this.removeCard(card.id);
+      this.selectedSlotId = slotId;
+      this.addEffect('merge', slot.x, slot.y, 58, 0.45);
+      this.addEffect('star', slot.x, slot.y, 46, STAR_EFFECT_SECONDS, `${existing.level}`);
+      this.emit('merge', slot.x, slot.y, existing.level, existing.definitionId);
+      return true;
+    }
+    const tower = new Tower();
+    tower.slotId = slotId;
+    tower.definitionId = card.definitionId;
+    tower.level = card.level;
+    this.towers.push(tower);
+    this.removeCard(card.id);
+    this.selectedSlotId = slotId;
+    this.addEffect('build', slot.x, slot.y, 46, 0.35);
+    this.emit('build', slot.x, slot.y, card.level, definition.name);
+    return true;
+  }
+
+  private removeCard(cardId: string): void {
+    const index = this.cards.findIndex((card) => card.id === cardId);
+    if (index >= 0) {
+      this.cards.splice(index, 1);
     }
   }
 

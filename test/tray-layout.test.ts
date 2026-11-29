@@ -62,8 +62,11 @@ test('battle view draws the tray as diamond pads instead of a single row of card
   assert.match(block, /trayPadAt\(this[.]designHeight, entry[.]index\)/);
   assert.match(block, /TRAY_TOWER_SIZE \* this[.]uiFactor/);
   assert.match(block, /Text\(`\$\{entry[.]level\}`\)/);
-  // 点击选中该炮塔进入建造
-  assert.match(block, /this[.]engine[.]selectBuild\(entry[.]towerId\)/);
+  // 卡片的交互从「点击选中塔种」改成「拖到底座」（openspec 2026-11-29-tower-build-drag-merge）
+  assert.match(block, /PanGesture\(\{ fingers: 1, distance: 4 \}\)/);
+  assert.match(block, /this[.]onCardDragStart\(entry, origin[.]x, origin[.]y\)/);
+  assert.match(block, /this[.]onCardDragEnd\(origin[.]x, origin[.]y, event[.]offsetX, event[.]offsetY\)/);
+  assert.doesNotMatch(block, /this[.]engine[.]selectBuild\(entry[.]towerId\)/);
   // 旧实现的一行三卡片（Row + margin right）不应再出现
   assert.doesNotMatch(block, /\.margin\(\{ right: 6 \* this\[\.\]uiFactor \}\)/);
   // 15 格容量来自 trayLayout，不再固定 3 个

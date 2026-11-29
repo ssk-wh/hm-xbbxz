@@ -111,7 +111,7 @@ test('drops the standalone preparation page in favour of the original tray', () 
   assert.doesNotMatch(BATTLE, /buildPreparationBar/);
   assert.doesNotMatch(BATTLE, /'开始战斗'/);
   assert.match(BATTLE, /private buildBuildTray\(\)/);
-  assert.match(BATTLE, /private toggleBuildTray\(\)/);
+  assert.match(BATTLE, /private createTowerCard\(\): void/);
 });
 
 test('renders the map full screen with original sized tower pads', () => {

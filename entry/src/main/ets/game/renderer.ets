@@ -208,6 +208,7 @@ export class BattleRenderer {
     this.drawSlots(engine);
     this.drawTowers(engine);
     this.drawDraggedTower(engine);
+    this.drawDraggedCard(engine);
     this.drawHero(engine);
     this.drawEnemies(engine);
     this.drawProjectiles(engine);
@@ -455,6 +456,38 @@ export class BattleRenderer {
     this.context.textAlign = 'center';
     this.context.textBaseline = 'middle';
     this.context.fillText(`${tower.level}`, engine.dragX, engine.dragY + 52);
+  }
+
+  /**
+   * 正在从槽栏拖出的炮塔卡：跟随手指画底座 + 塔模型 + 等级。
+   * 落点判定在 `BattleView.onCardDrop`（最近底座距离 ≤ 52 关卡单位）。
+   */
+  private drawDraggedCard(engine: GameEngine): void {
+    const drag = engine.cardDrag;
+    if (!drag) {
+      return;
+    }
+    const card = engine.getCard(drag.cardId);
+    const definition = card
+      ? engine.towerDefinitions.find((item) => item.id === card.definitionId)
+      : undefined;
+    if (!card || !definition) {
+      return;
+    }
+    this.context.save();
+    this.context.globalAlpha = 0.85;
+    this.drawPadDiamond(drag.x, drag.y, PAD_HALF_WIDTH, PAD_HALF_HEIGHT, 'rgba(96,112,206,0.92)', '#cfe0ff');
+    const bitmap = this.assets.get(definition.asset);
+    if (bitmap) {
+      const size = 62;
+      this.context.drawImage(bitmap, drag.x - size / 2, drag.y - size * 0.72, size, size);
+    }
+    this.context.restore();
+    this.context.fillStyle = '#ffffff';
+    this.context.font = 'bold 17px sans-serif';
+    this.context.textAlign = 'center';
+    this.context.textBaseline = 'middle';
+    this.context.fillText(`${card.level}`, drag.x, drag.y + 30);
   }
 
   private drawHero(engine: GameEngine): void {
