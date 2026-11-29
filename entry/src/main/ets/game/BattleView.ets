@@ -278,8 +278,8 @@ const TRAY_PAD_EMPTY_FILL: string = '#1d4a2a';
 const TRAY_PAD_EMPTY_STROKE: string = '#14351f';
 const TRAY_PAD_EMPTY_INNER_FILL: string = '#16381f';
 /** 槽位里塔模型的绘制尺寸与上移量（设计单位）：原版塔高约 89，脚底压在格子中心。 */
-const TRAY_TOWER_SIZE: number = 104;
-const TRAY_TOWER_LIFT: number = 34;
+const TRAY_TOWER_SIZE: number = 96;
+const TRAY_TOWER_LIFT: number = 21;
 
 /** 炮塔图鉴分组，对应原版 upgrade 界面的四个彩色横幅。 */
 interface TowerBookGroup {
@@ -1017,16 +1017,20 @@ export struct BattleView {
       Polygon()
         .width(TRAY_PAD_WIDTH * this.uiFactor)
         .height(TRAY_PAD_HEIGHT * this.uiFactor)
-        .points([[TRAY_PAD_WIDTH / 2, 0], [TRAY_PAD_WIDTH, TRAY_PAD_HEIGHT / 2],
-          [TRAY_PAD_WIDTH / 2, TRAY_PAD_HEIGHT], [0, TRAY_PAD_HEIGHT / 2]])
+        .points([[TRAY_PAD_WIDTH * this.uiFactor / 2, 0],
+          [TRAY_PAD_WIDTH * this.uiFactor, TRAY_PAD_HEIGHT * this.uiFactor / 2],
+          [TRAY_PAD_WIDTH * this.uiFactor / 2, TRAY_PAD_HEIGHT * this.uiFactor],
+          [0, TRAY_PAD_HEIGHT * this.uiFactor / 2]])
         .fill(entry.towerId.length > 0 ? TRAY_PAD_FILL : TRAY_PAD_EMPTY_FILL)
         .stroke(entry.towerId.length > 0 ? TRAY_PAD_STROKE : TRAY_PAD_EMPTY_STROKE)
         .strokeWidth(2 * this.uiFactor)
       Polygon()
         .width(TRAY_PAD_WIDTH * 0.72 * this.uiFactor)
         .height(TRAY_PAD_HEIGHT * 0.62 * this.uiFactor)
-        .points([[TRAY_PAD_WIDTH * 0.36, 0], [TRAY_PAD_WIDTH * 0.72, TRAY_PAD_HEIGHT * 0.31],
-          [TRAY_PAD_WIDTH * 0.36, TRAY_PAD_HEIGHT * 0.62], [0, TRAY_PAD_HEIGHT * 0.31]])
+        .points([[TRAY_PAD_WIDTH * this.uiFactor * 0.36, 0],
+          [TRAY_PAD_WIDTH * this.uiFactor * 0.72, TRAY_PAD_HEIGHT * this.uiFactor * 0.31],
+          [TRAY_PAD_WIDTH * this.uiFactor * 0.36, TRAY_PAD_HEIGHT * this.uiFactor * 0.62],
+          [0, TRAY_PAD_HEIGHT * this.uiFactor * 0.31]])
         .fill(entry.towerId.length > 0 ? TRAY_PAD_INNER_FILL : TRAY_PAD_EMPTY_INNER_FILL)
         .strokeWidth(0)
       if (entry.towerId.length > 0) {
