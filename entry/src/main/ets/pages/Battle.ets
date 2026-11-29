@@ -39,6 +39,8 @@ struct BattlePage {
         skills: skills,
         hero: this.hero,
         soundEnabled: this.profile.soundEnabled,
+        showDamageNumbers: this.profile.showDamageNumbers,
+        highFrameRate: this.profile.highFrameRate,
       })
     }
     .width('100%')

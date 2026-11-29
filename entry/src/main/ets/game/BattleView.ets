@@ -284,6 +284,10 @@ export struct BattleView {
   @Prop skills: SkillDefinition[];
   @Prop hero: HeroDefinition;
   @Prop soundEnabled: boolean;
+  /** 原版「系统设置 → 伤害数字」，关闭时不画伤害/暴击飘字。 */
+  @Prop showDamageNumbers: boolean;
+  /** 原版「系统设置 → 高帧率」，开启时战斗循环按 8ms 节拍（约 120Hz）。 */
+  @Prop highFrameRate: boolean;
 
   @State gold: number = 0;
   @State lives: number = 0;
@@ -429,7 +433,7 @@ export struct BattleView {
           }
           if (this.renderer) {
             this.renderer.resize(this.canvasContext.width, this.canvasContext.height);
-            this.renderer.draw(this.engine);
+            this.renderer.draw(this.engine, this.showDamageNumbers);
           }
           this.startLoop();
         })
@@ -1897,7 +1901,7 @@ export struct BattleView {
     }
     this.loopRunning = true;
     this.lastTimestamp = 0;
-    this.loopId = setInterval(() => this.onFrame(Date.now()), 16);
+    this.loopId = setInterval(() => this.onFrame(Date.now()), this.highFrameRate ? 8 : 16);
   }
 
   private onFrame(timestamp: number): void {

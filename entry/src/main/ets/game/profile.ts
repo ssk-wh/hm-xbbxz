@@ -11,6 +11,10 @@ export class PlayerProfile {
   selectedHero: string = 'hero_1';
   soundEnabled: boolean = true;
   musicEnabled: boolean = true;
+  /** 原版「系统设置 → 高帧率」：开启后战斗循环按 120Hz 节拍推进（见 BattleView.startLoop）。 */
+  highFrameRate: boolean = true;
+  /** 原版「系统设置 → 伤害数字」：关闭后不绘制伤害/暴击飘字。 */
+  showDamageNumbers: boolean = true;
   entranceGuideCompleted: boolean = false;
   completedLevels: string[] = [];
   records: LevelRecord[] = [];

@@ -178,7 +178,7 @@ export class BattleRenderer {
     };
   }
 
-  draw(engine: GameEngine): void {
+  draw(engine: GameEngine, showDamageNumbers: boolean = true): void {
     const level = engine.level;
     this.context.clearRect(0, 0, this.viewportWidth, this.viewportHeight);
     this.context.fillStyle = '#101820';
@@ -199,7 +199,7 @@ export class BattleRenderer {
     this.drawHero(engine);
     this.drawEnemies(engine);
     this.drawProjectiles(engine);
-    this.drawEffects(engine.effects);
+    this.drawEffects(engine.effects, showDamageNumbers);
     this.context.restore();
   }
 
@@ -531,15 +531,23 @@ export class BattleRenderer {
     }
   }
 
-  private drawEffects(effects: VisualEffect[]): void {
+  private drawEffects(effects: VisualEffect[], showDamageNumbers: boolean = true): void {
     for (const effect of effects) {
       const progress = 1 - effect.remaining / effect.duration;
       const alpha = Math.max(0, 1 - progress);
       this.context.save();
       this.context.globalAlpha = alpha;
       if (effect.kind === 'damage') {
+        if (!showDamageNumbers) {
+          this.context.restore();
+          continue;
+        }
         this.drawDamageNumber(effect, progress);
       } else if (effect.kind === 'critical') {
+        if (!showDamageNumbers) {
+          this.context.restore();
+          continue;
+        }
         this.drawCriticalEffect(effect, progress);
       } else if (effect.kind === 'star') {
         this.drawStarEffect(effect, progress);

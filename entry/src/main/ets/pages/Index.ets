@@ -2,13 +2,26 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 import { display } from '@kit.ArkUI';
 import { router } from '@kit.ArkUI';
-import { ChapterSummary, chapters, heroDefinitions, levels, skills, towerDefinitions } from '../game/content';
+import { ChapterSummary, chapters, enemyDefinitions, heroDefinitions, levels, skills, towerDefinitions } from '../game/content';
 import { HeroDefinition, LevelDefinition, SkillDefinition, TowerDefinition } from '../game/model';
 import { PlayerProfile } from '../game/profile';
 import { ProfileStore } from '../game/storage';
-import { UI_HEIGHT, UI_ROOT, UI_WIDTH, formatCoins, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait } from '../ui/uiLayout';
+import { UI_HEIGHT, UI_ROOT, UI_WIDTH, UiRect, formatCoins, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait } from '../ui/uiLayout';
+import { CODEX_CELL_COUNT, CODEX_GRID, MORE_DRAWER_BUTTON, SETTINGS_PILL, SETTINGS_ROWS, SKILL_ROW_HEIGHT, SettingsRowDefinition, codexCellRect, panelCloseRect, panelContentRect, panelFrame, panelOrigin, panelRibbonRect, skillRowMetric } from '../ui/panelLayout';
 
-type EntrancePanel = '' | 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade';
+type EntrancePanel = '' | 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade' | 'codex';
+
+/** 情报归档：一种敌人及其首次出现关卡（首次出现关卡小于等于已解锁关卡即视为已知）。 */
+interface EnemyCodexRow {
+  enemyId: string;
+  name: string;
+  asset: string;
+  firstLevel: number;
+}
+
+interface CodexEntry extends EnemyCodexRow {
+  known: boolean;
+}
 
 @Entry
 @Component
@@ -17,12 +30,16 @@ struct Index {
   @State private selectedChapter: number = 1;
   @State private selectedLevel: number = 1;
   @State private panel: EntrancePanel = '';
+  @State private moreOpen: boolean = false;
+  @State private codexPage: number = 0;
   @State private tip: string = '';
   @State private uiFactor: number = 1;
   @State private designHeight: number = UI_HEIGHT;
   @State private left: number = 0;
   @State private top: number = 0;
   private store: ProfileStore | undefined;
+  /** 敌人首次出现关卡只算一次（1800 关 × 每关多条波次，不能每帧重算）。 */
+  private codexOrder: EnemyCodexRow[] | undefined;
 
   aboutToAppear(): void {
     this.store = new ProfileStore(getContext(this) as common.Context);
@@ -50,6 +67,10 @@ struct Index {
         this.buildLeftMenu()
         this.buildRightMenu()
         this.buildBottomMenu()
+
+        if (this.moreOpen) {
+          this.buildMoreDrawer()
+        }
 
         if (this.tip !== '') {
           Text(this.tip)
@@ -246,7 +267,8 @@ struct Index {
     .height(89 * this.uiFactor)
     .position({ x: 638 * this.uiFactor, y: 60 * this.uiFactor })
     .onClick(() => {
-      this.panel = 'settings';
+      // 原版「更多」是右侧抽屉：展开后出现「设置」「档案」两个入口（点击更多.png）。
+      this.moreOpen = !this.moreOpen;
     })
   }
 
@@ -453,191 +475,430 @@ struct Index {
   }
 
   @Builder
+  private buildMoreDrawer() {
+    // 原版「更多」抽屉：右侧竖排「设置」「档案」两个绿色方块入口（点击更多.png）。
+    Stack() {
+      Stack() {
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_menu.png`))
+          .width(MORE_DRAWER_BUTTON.width * this.uiFactor)
+          .height(MORE_DRAWER_BUTTON.height * this.uiFactor)
+          .objectFit(ImageFit.Contain)
+        Text('设置')
+          .width(MORE_DRAWER_BUTTON.width * this.uiFactor)
+          .height(26 * this.uiFactor)
+          .textAlign(TextAlign.Center)
+          .fontSize(22 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#ffffff')
+          .textShadow({ radius: 3 * this.uiFactor, color: '#1c3f7a', offsetX: 0, offsetY: 2 * this.uiFactor })
+          .position({ x: 0, y: 82 * this.uiFactor })
+      }
+      .width(MORE_DRAWER_BUTTON.width * this.uiFactor)
+      .height(MORE_DRAWER_BUTTON.height * this.uiFactor)
+      .position({ x: MORE_DRAWER_BUTTON.x * this.uiFactor, y: MORE_DRAWER_BUTTON.y * this.uiFactor })
+      .onClick(() => {
+        this.moreOpen = false;
+        this.panel = 'settings';
+      })
+
+      Stack() {
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/record_icon.png`))
+          .width(MORE_DRAWER_BUTTON.width * this.uiFactor)
+          .height(MORE_DRAWER_BUTTON.height * this.uiFactor)
+          .objectFit(ImageFit.Contain)
+        Text('档案')
+          .width(MORE_DRAWER_BUTTON.width * this.uiFactor)
+          .height(26 * this.uiFactor)
+          .textAlign(TextAlign.Center)
+          .fontSize(22 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#ffffff')
+          .textShadow({ radius: 3 * this.uiFactor, color: '#1c3f7a', offsetX: 0, offsetY: 2 * this.uiFactor })
+          .position({ x: 0, y: 82 * this.uiFactor })
+      }
+      .width(MORE_DRAWER_BUTTON.width * this.uiFactor)
+      .height(MORE_DRAWER_BUTTON.height * this.uiFactor)
+      .position({ x: MORE_DRAWER_BUTTON.x * this.uiFactor, y: (MORE_DRAWER_BUTTON.y + MORE_DRAWER_BUTTON.height + 8) * this.uiFactor })
+      .onClick(() => {
+        this.moreOpen = false;
+        this.codexPage = 0;
+        this.panel = 'codex';
+      })
+    }
+    .width(750 * this.uiFactor)
+    .height(this.designHeight * this.uiFactor)
+    .position({ x: 0, y: 0 })
+  }
+
+  @Builder
   private buildPanel() {
     Stack() {
       Rect()
         .width('100%')
         .height('100%')
-        .fill('#B3001830')
+        .fill('#8C001020')
         .onClick(() => {
           this.panel = '';
         })
-      Column() {
-        Image($rawfile(`${UI_ROOT}/ui/window/shop/titleicon.png`))
-          .width(420 * this.uiFactor)
-          .height(110 * this.uiFactor)
-          .position({ x: 115 * this.uiFactor, y: 0 })
+
+      Stack() {
+        // 底板：原版窗口是紫色面板 + 蓝色绶带 + 右上红色 X（技能.png / 系统设置1.png）。
+        Column()
+          .width('100%')
+          .height('100%')
+          .backgroundColor('#c8c4e6')
+          .borderRadius(34 * this.uiFactor)
+          .border({ width: 6 * this.uiFactor, color: '#6d7ec6' })
+          .shadow({ radius: 22 * this.uiFactor, color: '#99000000', offsetY: 10 * this.uiFactor })
+
+        Image($rawfile(`${UI_ROOT}/ui/window/upgrade/text_bg.png`))
+          .width(panelRibbonRect(this.panel).width * this.uiFactor)
+          .height(panelRibbonRect(this.panel).height * this.uiFactor)
+          .objectFit(ImageFit.Fill)
+          .position({ x: panelRibbonRect(this.panel).x * this.uiFactor, y: panelRibbonRect(this.panel).y * this.uiFactor })
+
         Text(this.panelTitle())
-          .fontSize(33 * this.uiFactor)
+          .width(panelRibbonRect(this.panel).width * this.uiFactor)
+          .height(panelRibbonRect(this.panel).height * this.uiFactor)
+          .textAlign(TextAlign.Center)
+          .fontSize(34 * this.uiFactor)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#fff2b8')
-          .position({ x: 325 * this.uiFactor, y: 37 * this.uiFactor })
-          .translate({ x: '-50%' })
-          .textShadow({ radius: 4 * this.uiFactor, color: '#27415b', offsetX: 0, offsetY: 2 * this.uiFactor })
-        Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_back.png`))
-          .width(80 * this.uiFactor)
-          .height(80 * this.uiFactor)
-          .position({ x: 28 * this.uiFactor, y: 16 * this.uiFactor })
+          .fontColor('#ffffff')
+          .textShadow({ radius: 5 * this.uiFactor, color: '#1c3f7a', offsetX: 0, offsetY: 3 * this.uiFactor })
+          .position({ x: panelRibbonRect(this.panel).x * this.uiFactor, y: panelRibbonRect(this.panel).y * this.uiFactor })
+
+        Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_close.png`))
+          .width(panelCloseRect(this.panel).width * this.uiFactor)
+          .height(panelCloseRect(this.panel).height * this.uiFactor)
+          .objectFit(ImageFit.Contain)
+          .position({ x: panelCloseRect(this.panel).x * this.uiFactor, y: panelCloseRect(this.panel).y * this.uiFactor })
           .onClick(() => {
             this.panel = '';
           })
 
-        if (this.panel === 'hero') {
-          Scroll() {
-            Flex({ wrap: FlexWrap.Wrap }) {
-              ForEach(heroDefinitions, (hero: HeroDefinition) => {
-                Column() {
-                  if (this.profile.selectedHero === hero.id) {
-                    this.buildHeroAnimation(hero.id, 112 * this.uiFactor, 4 * this.uiFactor, '#f2a62b');
-                  } else {
-                    Image($rawfile(heroPortrait(hero.id)))
-                      .width(112 * this.uiFactor)
-                      .height(112 * this.uiFactor)
-                      .borderRadius(56 * this.uiFactor)
-                      .border({ width: 4 * this.uiFactor, color: '#b8a67d' })
-                  }
-                  Text(hero.name)
-                    .fontSize(21 * this.uiFactor)
-                    .fontColor('#503b22')
-                    .margin({ top: 6 * this.uiFactor })
-                }
-                .width(150 * this.uiFactor)
-                .padding({ top: 10 * this.uiFactor, bottom: 10 * this.uiFactor })
-                .onClick(() => this.selectHero(hero))
-              }, (hero: HeroDefinition) => hero.id)
-            }
-            .width('100%')
-            .padding({ left: 20 * this.uiFactor, right: 20 * this.uiFactor })
-          }
-          .width('100%')
-          .height(690 * this.uiFactor)
-          .scrollBar(BarState.Off)
-        } else if (this.panel === 'skill') {
-          Flex({ wrap: FlexWrap.Wrap }) {
-            ForEach(skills, (skill: SkillDefinition) => {
-              Column() {
-                Image($rawfile(skill.asset))
-                  .width(104 * this.uiFactor)
-                  .height(104 * this.uiFactor)
-                Text(skill.name)
-                  .fontSize(25 * this.uiFactor)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#503b22')
-                Text(skill.description)
-                  .fontSize(20 * this.uiFactor)
-                  .fontColor('#7a6546')
-                  .textAlign(TextAlign.Center)
-                  .margin({ top: 6 * this.uiFactor })
-              }
-              .width(300 * this.uiFactor)
-              .padding(16 * this.uiFactor)
-            }, (skill: SkillDefinition) => skill.id)
-          }
-          .width('100%')
-          .padding({ left: 20 * this.uiFactor, right: 20 * this.uiFactor })
+        if (this.panel === 'skill') {
+          this.buildSkillPanel()
         } else if (this.panel === 'settings') {
-          Column() {
-            Row() {
-              Text('游戏音效')
-                .fontSize(27 * this.uiFactor)
-                .fontColor('#503b22')
-              Blank()
-              Toggle({ type: ToggleType.Switch, isOn: this.profile.soundEnabled })
-                .onChange((isOn: boolean) => {
-                  this.profile.soundEnabled = isOn;
-                  this.saveProfile();
-                })
-            }
-            .width('100%')
-            .padding({ top: 22 * this.uiFactor, bottom: 22 * this.uiFactor })
-            Row() {
-              Text('背景音乐')
-                .fontSize(27 * this.uiFactor)
-                .fontColor('#503b22')
-              Blank()
-              Toggle({ type: ToggleType.Switch, isOn: this.profile.musicEnabled })
-                .onChange((isOn: boolean) => {
-                  this.profile.musicEnabled = isOn;
-                  this.saveProfile();
-                })
-            }
-            .width('100%')
-            .padding({ top: 22 * this.uiFactor, bottom: 22 * this.uiFactor })
-            Text(`已解锁关卡：${Math.min(this.profile.unlockedLevel, levels.length)} / ${levels.length}`)
-              .fontSize(23 * this.uiFactor)
-              .fontColor('#7a6546')
-              .margin({ top: 20 * this.uiFactor })
-            Text('离线运行，不登录、不充值、不请求网络')
-              .fontSize(22 * this.uiFactor)
-              .fontColor('#7a6546')
-              .margin({ top: 12 * this.uiFactor })
-          }
-          .width('100%')
-          .padding({ left: 44 * this.uiFactor, right: 44 * this.uiFactor, top: 20 * this.uiFactor })
+          this.buildSettingsPanel()
+        } else if (this.panel === 'codex') {
+          this.buildCodexPanel()
+        } else if (this.panel === 'hero') {
+          this.buildHeroPanel()
         } else if (this.panel === 'shop') {
-          Column() {
-            Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop_1.png`))
-              .width(150 * this.uiFactor)
-              .height(157 * this.uiFactor)
-            Text('离线版商店')
-              .fontSize(31 * this.uiFactor)
-              .fontWeight(FontWeight.Bold)
-              .fontColor('#503b22')
-              .margin({ top: 20 * this.uiFactor })
-            Text('所有炮塔、英雄和技能均可直接在战斗中使用')
-              .fontSize(24 * this.uiFactor)
-              .fontColor('#7a6546')
-              .textAlign(TextAlign.Center)
-              .margin({ top: 16 * this.uiFactor })
-            Text('已移除商品购买、支付和联网发货逻辑')
-              .fontSize(22 * this.uiFactor)
-              .fontColor('#a05f36')
-              .textAlign(TextAlign.Center)
-              .margin({ top: 18 * this.uiFactor })
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Center)
-          .padding({ top: 30 * this.uiFactor, left: 40 * this.uiFactor, right: 40 * this.uiFactor })
-        } else if (this.panel === 'upgrade') {
-          Scroll() {
-            Flex({ wrap: FlexWrap.Wrap }) {
-              ForEach(towerDefinitions, (tower: TowerDefinition) => {
-                Column() {
-                  Image($rawfile(tower.asset))
-                    .width(92 * this.uiFactor)
-                    .height(92 * this.uiFactor)
-                  Text(tower.name)
-                    .fontSize(21 * this.uiFactor)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#503b22')
-                  Text(`伤害 ${tower.damage}`)
-                    .fontSize(18 * this.uiFactor)
-                    .fontColor('#7a6546')
-                }
-                .width(200 * this.uiFactor)
-                .padding({ top: 12 * this.uiFactor, bottom: 12 * this.uiFactor })
-              }, (tower: TowerDefinition) => tower.id)
-            }
-            .width('100%')
-            .padding({ left: 18 * this.uiFactor, right: 18 * this.uiFactor })
-          }
-          .width('100%')
-          .height(690 * this.uiFactor)
-          .scrollBar(BarState.Off)
+          this.buildShopPanel()
+        } else {
+          this.buildTowerBookPanel()
         }
       }
-      .width(650 * this.uiFactor)
-      .height(860 * this.uiFactor)
-      .padding({ top: 20 * this.uiFactor, left: 24 * this.uiFactor, right: 24 * this.uiFactor, bottom: 24 * this.uiFactor })
-      .backgroundColor('#F7ECD4')
-      .borderRadius(28 * this.uiFactor)
-      .border({ width: 5 * this.uiFactor, color: '#d7a94f' })
-      .shadow({ radius: 24 * this.uiFactor, color: '#99000000', offsetY: 8 * this.uiFactor })
-      .position({ x: 50 * this.uiFactor, y: (this.designHeight - 860) / 2 * this.uiFactor })
+      .width(panelFrame(this.panel).width * this.uiFactor)
+      .height(panelFrame(this.panel).height * this.uiFactor)
+      .position({
+        x: panelOrigin(this.panel, this.designHeight).x * this.uiFactor,
+        y: panelOrigin(this.panel, this.designHeight).y * this.uiFactor
+      })
     }
     .width(750 * this.uiFactor)
     .height(this.designHeight * this.uiFactor)
     .position({ x: 0, y: 0 })
+  }
+
+  @Builder
+  private buildSkillPanel() {
+    // 原版技能窗口：4 行「圆图标 + 名称 + 效果说明 + 通关解锁红字」（技能.png）。
+    Scroll() {
+      Column() {
+        ForEach(skills, (skill: SkillDefinition) => {
+          this.buildSkillRow(skill)
+        }, (skill: SkillDefinition) => skill.id)
+      }
+      .width('100%')
+      .padding({ top: 4 * this.uiFactor, bottom: 8 * this.uiFactor })
+    }
+    .width(panelContentRect('skill').width * this.uiFactor)
+    .height(panelContentRect('skill').height * this.uiFactor)
+    .position({ x: panelContentRect('skill').x * this.uiFactor, y: panelContentRect('skill').y * this.uiFactor })
+    .scrollBar(BarState.Off)
+  }
+
+  @Builder
+  private buildSkillRow(skill: SkillDefinition) {
+    Stack() {
+      Column()
+        .width((panelContentRect('skill').width - 8) * this.uiFactor)
+        .height((SKILL_ROW_HEIGHT - 14) * this.uiFactor)
+        .backgroundColor('#e2dff3')
+        .borderRadius(18 * this.uiFactor)
+        .border({ width: 3 * this.uiFactor, color: '#b6b0dd' })
+
+      Image($rawfile(skill.asset))
+        .width(96 * this.uiFactor)
+        .height(96 * this.uiFactor)
+        .position({ x: skillRowMetric(panelContentRect('skill').width).iconX * this.uiFactor, y: skillRowMetric(panelContentRect('skill').width).iconY * this.uiFactor })
+
+      Text(skill.name)
+        .width(112 * this.uiFactor)
+        .height(30 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(23 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#3c3358')
+        .position({ x: 8 * this.uiFactor, y: 118 * this.uiFactor })
+
+      Text(skill.description)
+        .width((skillRowMetric(panelContentRect('skill').width).descriptionWidth - 24) * this.uiFactor)
+        .fontSize(22 * this.uiFactor)
+        .fontColor('#403a5c')
+        .lineHeight(31 * this.uiFactor)
+        .position({
+          x: skillRowMetric(panelContentRect('skill').width).textX * this.uiFactor,
+          y: skillRowMetric(panelContentRect('skill').width).descriptionY * this.uiFactor
+        })
+
+      Text(this.skillUnlockText(skill))
+        .width((skillRowMetric(panelContentRect('skill').width).descriptionWidth - 24) * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(23 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.skillUnlocked(skill) ? '#3f8a3a' : '#d63a2c')
+        .position({
+          x: skillRowMetric(panelContentRect('skill').width).textX * this.uiFactor,
+          y: skillRowMetric(panelContentRect('skill').width).unlockY * this.uiFactor
+        })
+    }
+    .width('100%')
+    .height(SKILL_ROW_HEIGHT * this.uiFactor)
+  }
+
+  @Builder
+  private buildSettingsPanel() {
+    // 原版系统设置：音乐 / 音效 / 高帧率 / 伤害数字，右侧绿色胶囊开关（系统设置1.png）。
+    Column() {
+      ForEach(SETTINGS_ROWS, (row: SettingsRowDefinition) => {
+        Row() {
+          Text(row.label)
+            .fontSize(29 * this.uiFactor)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#332f4d')
+          Blank()
+          Stack() {
+            Text(this.settingValue(row.key) ? '开启' : '关闭')
+              .fontSize(25 * this.uiFactor)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#ffffff')
+              .textShadow({ radius: 3 * this.uiFactor, color: '#2f6a12', offsetX: 0, offsetY: 2 * this.uiFactor })
+          }
+          .width(SETTINGS_PILL.width * this.uiFactor)
+          .height(SETTINGS_PILL.height * this.uiFactor)
+          .backgroundColor(this.settingValue(row.key) ? '#63c62a' : '#9aa0ad')
+          .borderRadius(26 * this.uiFactor)
+          .border({ width: 3 * this.uiFactor, color: this.settingValue(row.key) ? '#3f8f16' : '#6d7480' })
+          .onClick(() => this.toggleSetting(row.key))
+        }
+        .width('100%')
+        .height(82 * this.uiFactor)
+        .padding({ left: 6 * this.uiFactor, right: 6 * this.uiFactor })
+      }, (row: SettingsRowDefinition) => row.key)
+
+      Text('离线版：不联网、不登录、不充值；音乐与音效在本机播放，高帧率与伤害数字立即生效。')
+        .width('100%')
+        .fontSize(21 * this.uiFactor)
+        .fontColor('#585079')
+        .lineHeight(30 * this.uiFactor)
+        .margin({ top: 18 * this.uiFactor })
+      Text(`已解锁关卡：${Math.min(this.profile.unlockedLevel, levels.length)} / ${levels.length}`)
+        .width('100%')
+        .fontSize(21 * this.uiFactor)
+        .fontColor('#585079')
+        .margin({ top: 8 * this.uiFactor })
+    }
+    .width(panelContentRect('settings').width * this.uiFactor)
+    .height(panelContentRect('settings').height * this.uiFactor)
+    .position({ x: panelContentRect('settings').x * this.uiFactor, y: panelContentRect('settings').y * this.uiFactor })
+    .padding({ left: 12 * this.uiFactor, right: 12 * this.uiFactor, top: 6 * this.uiFactor })
+  }
+
+  @Builder
+  private buildCodexPanel() {
+    // 原版情报归档：3×3 WANTED 海报格，未知敌人显示黑色剪影（情报归档.png）。
+    Column() {
+      Row() {
+        Text(`已知怪物：${this.knownEnemyCount()}`)
+          .fontSize(24 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#3a3560')
+        Blank()
+        Text(`${this.codexPage + 1}/${this.codexPageCount()}`)
+          .fontSize(22 * this.uiFactor)
+          .fontColor('#585079')
+      }
+      .width('100%')
+      .padding({ left: 10 * this.uiFactor, right: 10 * this.uiFactor, bottom: 8 * this.uiFactor })
+
+      Column() {
+        ForEach([0, 1, 2], (rowIndex: number) => {
+          Row() {
+            ForEach([0, 1, 2], (columnIndex: number) => {
+              this.buildCodexCell(this.codexCellEntry(rowIndex * CODEX_GRID.columns + columnIndex))
+            }, (columnIndex: number) => `codex_cell_${rowIndex}_${columnIndex}`)
+          }
+          .width('100%')
+          .height((CODEX_GRID.cellHeight + CODEX_GRID.rowGap) * this.uiFactor)
+        }, (rowIndex: number) => `codex_row_${rowIndex}`)
+      }
+      .width('100%')
+
+      Row() {
+        ForEach(this.codexPageIndexes(), (pageIndex: number) => {
+          Circle({ width: 18 * this.uiFactor, height: 18 * this.uiFactor })
+            .fill(pageIndex === this.codexPage ? '#ffd75e' : '#8d88ad')
+            .margin({ left: 6 * this.uiFactor, right: 6 * this.uiFactor })
+            .onClick(() => {
+              this.codexPage = pageIndex;
+            })
+        }, (pageIndex: number) => `codex_page_${pageIndex}`)
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+      .margin({ top: 12 * this.uiFactor })
+    }
+    .width(panelContentRect('codex').width * this.uiFactor)
+    .height(panelContentRect('codex').height * this.uiFactor)
+    .position({ x: panelContentRect('codex').x * this.uiFactor, y: panelContentRect('codex').y * this.uiFactor })
+    .padding({ left: 8 * this.uiFactor, right: 8 * this.uiFactor, top: 4 * this.uiFactor })
+  }
+
+  @Builder
+  private buildCodexCell(entry: CodexEntry) {
+    Column() {
+      Stack() {
+        Column()
+          .width('100%')
+          .height(CODEX_GRID.posterHeight * this.uiFactor)
+          .backgroundColor(entry.known ? '#f6ecd2' : '#22222a')
+          .border({ width: 3 * this.uiFactor, color: entry.known ? '#b98d3c' : '#3a3a46' })
+        Text('WANTED')
+          .width('100%')
+          .height(30 * this.uiFactor)
+          .textAlign(TextAlign.Center)
+          .fontSize(24 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(entry.known ? '#a1701f' : '#4a4a55')
+        Image($rawfile(entry.asset))
+          .width(178 * this.uiFactor)
+          .height(178 * this.uiFactor)
+          .objectFit(ImageFit.Contain)
+          .opacity(entry.known ? 1 : 0.22)
+          .offset({ y: 22 * this.uiFactor })
+      }
+      .width('100%')
+      .height(CODEX_GRID.posterHeight * this.uiFactor)
+
+      Text(entry.known ? entry.name : '未知敌人')
+        .width('100%')
+        .height(CODEX_GRID.nameBarHeight * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(26 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(entry.known ? '#3a3560' : '#6c6c7a')
+        .backgroundColor('#f2f0e4')
+    }
+    .width(codexCellRect(0).width * this.uiFactor)
+    .height(CODEX_GRID.cellHeight * this.uiFactor)
+    .margin({ left: 4 * this.uiFactor, right: 4 * this.uiFactor })
+  }
+
+  @Builder
+  private buildHeroPanel() {
+    Scroll() {
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(heroDefinitions, (hero: HeroDefinition) => {
+          Column() {
+            if (this.profile.selectedHero === hero.id) {
+              this.buildHeroAnimation(hero.id, 112 * this.uiFactor, 4 * this.uiFactor, '#f2a62b');
+            } else {
+              Image($rawfile(heroPortrait(hero.id)))
+                .width(112 * this.uiFactor)
+                .height(112 * this.uiFactor)
+                .borderRadius(56 * this.uiFactor)
+                .border({ width: 4 * this.uiFactor, color: '#b8a67d' })
+            }
+            Text(hero.name)
+              .fontSize(23 * this.uiFactor)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#3c3358')
+              .margin({ top: 6 * this.uiFactor })
+          }
+          .width(160 * this.uiFactor)
+          .padding({ top: 10 * this.uiFactor, bottom: 10 * this.uiFactor })
+          .onClick(() => this.selectHero(hero))
+        }, (hero: HeroDefinition) => hero.id)
+      }
+      .width('100%')
+      .padding({ left: 8 * this.uiFactor, right: 8 * this.uiFactor })
+    }
+    .width(panelContentRect('hero').width * this.uiFactor)
+    .height(panelContentRect('hero').height * this.uiFactor)
+    .position({ x: panelContentRect('hero').x * this.uiFactor, y: panelContentRect('hero').y * this.uiFactor })
+    .scrollBar(BarState.Off)
+  }
+
+  @Builder
+  private buildShopPanel() {
+    Column() {
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop_1.png`))
+        .width(150 * this.uiFactor)
+        .height(157 * this.uiFactor)
+      Text('离线版商店')
+        .fontSize(31 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#332f4d')
+        .margin({ top: 18 * this.uiFactor })
+      Text('所有炮塔、英雄和技能均可直接在战斗中使用')
+        .fontSize(24 * this.uiFactor)
+        .fontColor('#585079')
+        .textAlign(TextAlign.Center)
+        .margin({ top: 14 * this.uiFactor })
+      Text('已移除商品购买、支付和联网发货逻辑')
+        .fontSize(22 * this.uiFactor)
+        .fontColor('#a05f36')
+        .textAlign(TextAlign.Center)
+        .margin({ top: 16 * this.uiFactor })
+    }
+    .width(panelContentRect('shop').width * this.uiFactor)
+    .height(panelContentRect('shop').height * this.uiFactor)
+    .position({ x: panelContentRect('shop').x * this.uiFactor, y: panelContentRect('shop').y * this.uiFactor })
+    .alignItems(HorizontalAlign.Center)
+    .padding({ top: 24 * this.uiFactor })
+  }
+
+  @Builder
+  private buildTowerBookPanel() {
+    Scroll() {
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(towerDefinitions, (tower: TowerDefinition) => {
+          Column() {
+            Image($rawfile(tower.asset))
+              .width(92 * this.uiFactor)
+              .height(92 * this.uiFactor)
+            Text(tower.name)
+              .fontSize(21 * this.uiFactor)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#3c3358')
+            Text(`伤害 ${tower.damage}`)
+              .fontSize(18 * this.uiFactor)
+              .fontColor('#585079')
+          }
+          .width(196 * this.uiFactor)
+          .padding({ top: 10 * this.uiFactor, bottom: 10 * this.uiFactor })
+        }, (tower: TowerDefinition) => tower.id)
+      }
+      .width('100%')
+      .padding({ left: 4 * this.uiFactor, right: 4 * this.uiFactor })
+    }
+    .width(panelContentRect('upgrade').width * this.uiFactor)
+    .height(panelContentRect('upgrade').height * this.uiFactor)
+    .position({ x: panelContentRect('upgrade').x * this.uiFactor, y: panelContentRect('upgrade').y * this.uiFactor })
+    .scrollBar(BarState.Off)
   }
 
   private panelTitle(): string {
@@ -645,15 +906,121 @@ struct Index {
       return '选择英雄';
     }
     if (this.panel === 'skill') {
-      return '战场技能';
+      return '技能';
     }
     if (this.panel === 'settings') {
-      return '设置';
+      return '系统设置';
     }
     if (this.panel === 'shop') {
       return '商店';
     }
+    if (this.panel === 'codex') {
+      return '情报归档';
+    }
     return '炮塔图鉴';
+  }
+
+  private skillUnlocked(skill: SkillDefinition): boolean {
+    const unlockLevel = skill.unlockLevel ?? 0;
+    return unlockLevel <= 0 || this.profile.unlockedLevel > unlockLevel;
+  }
+
+  private skillUnlockText(skill: SkillDefinition): string {
+    if (this.skillUnlocked(skill)) {
+      return '已解锁，战斗中可施放';
+    }
+    return `通关${skill.unlockLevel ?? 0}关后解锁！`;
+  }
+
+  private settingValue(key: string): boolean {
+    if (key === 'music') {
+      return this.profile.musicEnabled;
+    }
+    if (key === 'sound') {
+      return this.profile.soundEnabled;
+    }
+    if (key === 'frame') {
+      return this.profile.highFrameRate;
+    }
+    return this.profile.showDamageNumbers;
+  }
+
+  private toggleSetting(key: string): void {
+    const next = !this.settingValue(key);
+    if (key === 'music') {
+      this.profile.musicEnabled = next;
+    } else if (key === 'sound') {
+      this.profile.soundEnabled = next;
+    } else if (key === 'frame') {
+      this.profile.highFrameRate = next;
+    } else {
+      this.profile.showDamageNumbers = next;
+    }
+    this.saveProfile();
+  }
+
+  /** 敌人首次出现关卡只遍历一次全部关卡，结果缓存；「已知」按当前已解锁关卡判定。 */
+  private codexEntries(): CodexEntry[] {
+    let order = this.codexOrder;
+    if (order === undefined) {
+      const firstLevels: Map<string, number> = new Map();
+      for (const level of levels) {
+        const order = this.levelNumber(level);
+        for (const wave of level.waves) {
+          for (const group of wave.groups) {
+            if (!firstLevels.has(group.enemyId)) {
+              firstLevels.set(group.enemyId, order);
+            }
+          }
+        }
+      }
+      const rows: EnemyCodexRow[] = [];
+      for (const definition of enemyDefinitions) {
+        rows.push({
+          enemyId: definition.id,
+          name: definition.name,
+          asset: definition.asset,
+          firstLevel: firstLevels.get(definition.id) ?? 0
+        });
+      }
+      rows.sort((left: EnemyCodexRow, right: EnemyCodexRow) => left.firstLevel - right.firstLevel);
+      this.codexOrder = rows;
+      order = rows;
+    }
+    const unlocked = this.profile.unlockedLevel;
+    const entries: CodexEntry[] = [];
+    for (const row of order) {
+      entries.push({
+        enemyId: row.enemyId,
+        name: row.name,
+        asset: row.asset,
+        firstLevel: row.firstLevel,
+        known: row.firstLevel > 0 && row.firstLevel <= unlocked
+      });
+    }
+    return entries;
+  }
+
+  private knownEnemyCount(): number {
+    return this.codexEntries().filter((entry: CodexEntry) => entry.known).length;
+  }
+
+  private codexPageCount(): number {
+    return Math.max(1, Math.ceil(this.codexEntries().length / CODEX_CELL_COUNT));
+  }
+
+  private codexPageIndexes(): number[] {
+    const result: number[] = [];
+    for (let index = 0; index < this.codexPageCount(); index++) {
+      result.push(index);
+    }
+    return result;
+  }
+
+  private codexCellEntry(index: number): CodexEntry {
+    const entries = this.codexEntries();
+    const offset = Math.min(this.codexPage * CODEX_CELL_COUNT + index, entries.length - 1);
+    return entries[offset];
   }
 
   private chooseLevel(level: LevelDefinition): void {
