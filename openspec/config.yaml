@@ -1,0 +1,25 @@
+schema: spec-driven
+
+# OpenSpec 项目上下文：AI 在写 proposal / spec / design / tasks 前必读。
+context: |
+  《小兵别嚣张》1:1 复刻为 HarmonyOS NEXT 离线应用（ArkTS / Stage Model / API 12）。
+  唯一视觉与玩法基准是 Android APK 0.12.30（com.tapenjoy.minigame.atower）。
+  应用不申请 INTERNET 权限，不登录、不支付、不接广告、不联网更新、不做排行榜；
+  所有原版在线能力必须本地化或移除。
+  原版资源优先，禁止自制/AI 素材冒充原版。
+  编译通过 ≠ 视觉一致：界面类变更必须有模拟器/真机截图对比证据，否则只能标「待视觉验收」。
+  需求与能力行为写 openspec/specs；待办、差异、问题、进度写 plans/2026-11-29-待办与问题索引.md。
+  涉及 entry/src/main/ets 业务代码的变更必须补 test/*.test.ts 回归测试。
+
+rules:
+  specs:
+    - '每条需求使用 "### Requirement: <名称>"，正文必须含 SHALL，并至少有一个 "#### Scenario:"。'
+    - '场景步骤使用粗体 "- **WHEN**" / "- **THEN**" / "- **AND**"，不写实现细节和文件路径。'
+    - '未实现的能力必须写清「实现状态」与缺口，不得把计划写成已完成。'
+    - '变更能力时在 openspec/changes/<change-id>/specs/<capability>/spec.md 写 delta，归档后再合并进 specs。'
+  tasks:
+    - '任务按可独立验证的粒度拆分，每项标明验证方式（test / 截图 / 构建 / 真机）。'
+    - '涉及视觉的任务必须显式写「对比原版截图」，不能只写「实现 UI」。'
+  design:
+    - '说明与原版 prefab/截图的对应关系；引用具体数值时注明来源。'
+    - '列出离线约束（无网络、无第三方在线 SDK、资源来自 rawfile）。'

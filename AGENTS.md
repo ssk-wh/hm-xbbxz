@@ -56,3 +56,40 @@ git diff --check
 ## 复用技能
 
 执行 APK 静态分析、资源恢复、玩法校准或 CI 验证前，先使用项目技能 `/xbbxz-offline-port`。技能位于 `.qoder/skills/xbbxz-offline-port/`。
+
+## 文档与规格边界（硬规则）
+
+- **规格回答「做成什么样」**：玩家可观察的行为、规则、交互与验收场景，写在 `openspec/specs/<capability>/spec.md`；一次行为变更先在 `openspec/changes/<change-id>/` 提案，验收后合并归档。
+- **plans 回答「还差什么、哪里不对」**：待办、差异、问题、证据、进度，只写在 `plans/2026-11-29-待办与问题索引.md`，该文件是唯一权威清单；其他 plans 文档不再维护第二份待办表。
+- plans 文档命名一律 `YYYY-MM-DD-<原名>.md`，日期取创建日期；新增/重命名文档必须带创建日期并在文首写明。
+- 已完成待办的处理：先在索引勾选并写完成证据 → 对应阶段文档移入 `plans/已归档/` → 在索引「归档记录」留一行「已归档：<文件名>」。**每完成一项待办都要更新索引并归档，不能只改代码不改文档。**
+- `openspec/changes/<id>/` 完成后移动到 `openspec/changes/archive/YYYY-MM-DD-<id>/`，归档目录只读。
+- 不要把待办状态写进 `openspec/specs/`，也不要把需求条文写进 plans 索引；两处冲突时以 openspec 规格为实现依据，以 plans 索引为进度依据。
+
+## OpenSpec 技能与自动触发
+
+技能位于 `.qoder/skills/openspec*/SKILL.md`，中文说明，按官方 OpenSpec 2.x 约定整理（项目未强制安装 CLI，技能直接读写 `openspec/` 文件；有 CLI 时可优先用官方命令）。
+
+| 触发情形 | 自动使用 |
+|---|---|
+| 提到 OpenSpec 但没说具体动作、问「到哪一步了/下一步做什么」、一次要多步 | `/openspec` |
+| 需求模糊、先调研现状/方案/约束，只读不改 | `/openspec-explore` |
+| 新功能或改行为，要完整提案（proposal + delta 规格 + design + tasks） | `/openspec-propose` |
+| 想一步一步建变更，先搭骨架 | `/openspec-new-change` |
+| 已有变更，补下一份缺失文档 | `/openspec-continue-change` |
+| 已有变更，一次补齐全部规划文档 | `/openspec-ff-change` |
+| 开始/继续按 tasks 写代码 | `/openspec-apply-change` |
+| 改提案里的决定，不写代码 | `/openspec-update-change` |
+| 实现完，对照规格与任务验收 | `/openspec-verify-change` |
+| 只把 delta 合并进主规格，暂不归档 | `/openspec-sync-specs` |
+| 验收通过，合并并归档一个变更 | `/openspec-archive-change` |
+| 一次归档多个变更 | `/openspec-bulk-archive-change` |
+| 第一次用，要求带着走完整周期 | `/openspec-onboard` |
+
+执行口径：
+
+- 用户说「做个 X / 改成 X」先走 `openspec-propose`；产出后停下等确认，不自动进入实现。
+- 用户明确说「实现/继续做」且 change 已完整，才走 `openspec-apply-change`。
+- 只改待办、差异、截图证据、进度时**不要**用 OpenSpec 技能，直接改 plans 索引。
+- 纯视觉微调（坐标、贴图、字体）不改行为时可不建 change，但要在 plans 索引与提交里留证据；一旦改变玩家可观察规则，必须补 change。
+- 技能里的「禁止」条款与本节同等有效；冲突时以本节和 `openspec/AGENTS.md` 的硬性约束为准。
