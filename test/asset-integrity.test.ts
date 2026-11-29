@@ -47,3 +47,24 @@ test('every generated skill / hero asset referenced by content.ts exists', () =>
     assert.ok(existsSync(`${RAW}/${path}`), path);
   }
 });
+
+test('every tower and hero has its recovered artwork and battle animation manifest', () => {
+  const originalData = readFileSync(`${ETS_ROOT}/game/originalData.ts`, 'utf8');
+  const towerRows = [...originalData.matchAll(/\{"id":(\d+),"type":\d+,"nameId":\d+,.*?"model":"(tower\/[^"]+)"/g)]
+    .map((match) => ({ id: match[1], model: match[2] }));
+  assert.equal(towerRows.length, 24, 'all 24 original towers must be present');
+  for (const tower of towerRows) {
+    const previewName = `${tower.model.split('/').pop()}_preview.png`;
+    assert.ok(existsSync(`${RAW}/game_assets/towers/${previewName}`), `tower preview ${previewName}`);
+    assert.ok(
+      existsSync(`${RAW}/game_assets/tower_battle_animations/tower_${tower.id}/tower_${tower.id}.json`),
+      `tower ${tower.id} animation manifest`,
+    );
+  }
+
+  const heroIds = [...new Set([...originalData.matchAll(/"id":(7\d{3}|8\d{3})/g)].map((match) => match[1]))];
+  assert.ok(heroIds.length >= 10, 'original hero artwork must be present');
+  for (const id of heroIds) {
+    assert.ok(existsSync(`${RAW}/game_assets/heroes/hero_${id}.png`), `hero ${id} artwork`);
+  }
+});
