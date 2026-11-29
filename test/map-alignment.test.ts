@@ -28,7 +28,7 @@ test('level definitions can carry a background calibration transform', () => {
 test('island1 background is calibrated to the enemy route', () => {
   // 真机截图 + 4K 底图双向拟合：沙路命中率 0.45 → 0.95，需要把底图左移 45、下移 45、放大 1.04。
   const layout = block(CONTENT, 'id: 1,', 'id: 3,');
-  assert.match(layout, /backgroundTransform: \{ scale: 1[.]04, dx: -45, dy: 45 \}/);
+  assert.match(layout, /backgroundTransform: \{ scale: 1[.]04, dx: -42, dy: 42 \}/);
 });
 
 test('renderer draws the calibrated background without leaving edges uncovered', () => {

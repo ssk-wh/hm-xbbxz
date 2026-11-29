@@ -43,6 +43,13 @@ import {
   formatCoins,
   towerBookCardRect,
 } from '../ui/uiLayout';
+import {
+  TRAY_CAPACITY,
+  TRAY_PAD_HEIGHT,
+  TRAY_PAD_WIDTH,
+  trayPadAt,
+} from '../ui/trayLayout';
+
 
 const SOUND_FILES: Map<string, string> = new Map([
   ['build', 'game_assets/audio/ui/tower_buy.wav'],
@@ -262,6 +269,17 @@ export const RESULT_PASS_TIMELINE: ResultTimeline = RESULT_TIMELINE_PASS;
 export const RESULT_FAIL_TIMELINE: ResultTimeline = RESULT_TIMELINE_FAIL;
 export const RESULT_PASS_FRAMES: ResultLayout = RESULT_LAYOUT_PASS;
 export const RESULT_FAIL_FRAMES: ResultLayout = RESULT_LAYOUT_FAIL;
+
+/** 炮塔槽栏配色：有塔的槽是亮绿菱形，空格子是深绿菱形（取自原版实拍取色）。 */
+const TRAY_PAD_FILL: string = '#3f8f3f';
+const TRAY_PAD_STROKE: string = '#2f6a2f';
+const TRAY_PAD_INNER_FILL: string = '#57a44b';
+const TRAY_PAD_EMPTY_FILL: string = '#1d4a2a';
+const TRAY_PAD_EMPTY_STROKE: string = '#14351f';
+const TRAY_PAD_EMPTY_INNER_FILL: string = '#16381f';
+/** 槽位里塔模型的绘制尺寸与上移量（设计单位）：原版塔高约 89，脚底压在格子中心。 */
+const TRAY_TOWER_SIZE: number = 104;
+const TRAY_TOWER_LIFT: number = 34;
 
 /** 炮塔图鉴分组，对应原版 upgrade 界面的四个彩色横幅。 */
 interface TowerBookGroup {
@@ -974,73 +992,88 @@ export struct BattleView {
   }
 
   /**
-   * 原版**炮塔槽栏**：底栏上方一行，显示已上阵的 3 个炮塔槽 + 空槽。
+   * 原版**炮塔槽栏**：底栏上方 5 列 × 3 行的交错菱形格。
    *
-   * 参考图 `73939c1e...jpg`：地图底部有一排菱形炮塔槽（黄炮 3 / 蓝炮 1 / 紫炮 2 / 绿色空格），
-   * 槽位下方是底栏操作区。这里按同样的排布实现。
+   * 几何见 `ui/trayLayout.ts`（从 `preview/original/battle-level12-live.png` 叠加 25 单位网格
+   * 量得：菱形 94 × 71、列距 145、第二行右移 67、行中心距底 500/380/259）。
+   * 有炮塔的格子是亮绿菱形 + 塔模型 + 白色等级数字，空格子是深绿菱形。
    */
   @Builder
   private buildBuildTray() {
-    Row() {
+    Stack() {
       ForEach(this.buildTrayEntries(), (entry: BuildTrayEntry, index: number) => {
-        Stack() {
-          if (entry.towerId.length > 0) {
-            Image($rawfile(`${UI_ROOT}/ui/window/upgrade/tower_shadow.png`))
-              .width(86 * this.uiFactor)
-              .height(30 * this.uiFactor)
-              .offset({ y: 34 * this.uiFactor })
-            Image($rawfile(entry.asset))
-              .width(70 * this.uiFactor)
-              .height(70 * this.uiFactor)
-              .objectFit(ImageFit.Contain)
-              .offset({ y: -4 * this.uiFactor })
-            if (entry.level > 0) {
-              Stack() {
-                Image($rawfile(`${UI_ROOT}/ui/window/entrance/tower_lv_bg.png`))
-                  .width(30 * this.uiFactor)
-                  .height(26 * this.uiFactor)
-                Text(`${entry.level}`)
-                  .fontSize(15 * this.uiFactor)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#ffffff')
-              }
-              .width(30 * this.uiFactor)
-              .height(26 * this.uiFactor)
-              .position({ x: 22 * this.uiFactor, y: 22 * this.uiFactor })
-            }
-          }
-        }
-        .width(94 * this.uiFactor)
-        .height(126 * this.uiFactor)
-        .margin({ right: 6 * this.uiFactor })
-        .onClick(() => {
-          if (entry.towerId.length > 0) {
-            this.engine.selectBuild(entry.towerId);
-          }
-          this.syncUi();
-        })
+        this.buildTrayPad(entry)
       }, (entry: BuildTrayEntry) => `tray_${entry.index}`)
     }
-    .padding({ left: 16 * this.uiFactor, right: 16 * this.uiFactor })
-    .height(130 * this.uiFactor)
     .width(UI_WIDTH * this.uiFactor)
-    .position({ x: 0, y: this.designHeight * this.uiFactor - 330 * this.uiFactor })
+    .height(this.designHeight * this.uiFactor)
+    .hitTestBehavior(HitTestMode.Transparent)
   }
 
-  /** 炮塔槽栏内容：已上阵炮塔按槽位顺序排列，其余是空槽。 */
+  /** 单个菱形槽位（含塔模型、等级角标与选中高亮）。 */
+  @Builder
+  private buildTrayPad(entry: BuildTrayEntry) {
+    Stack() {
+      Polygon()
+        .width(TRAY_PAD_WIDTH * this.uiFactor)
+        .height(TRAY_PAD_HEIGHT * this.uiFactor)
+        .points([[TRAY_PAD_WIDTH / 2, 0], [TRAY_PAD_WIDTH, TRAY_PAD_HEIGHT / 2],
+          [TRAY_PAD_WIDTH / 2, TRAY_PAD_HEIGHT], [0, TRAY_PAD_HEIGHT / 2]])
+        .fill(entry.towerId.length > 0 ? TRAY_PAD_FILL : TRAY_PAD_EMPTY_FILL)
+        .stroke(entry.towerId.length > 0 ? TRAY_PAD_STROKE : TRAY_PAD_EMPTY_STROKE)
+        .strokeWidth(2 * this.uiFactor)
+      Polygon()
+        .width(TRAY_PAD_WIDTH * 0.72 * this.uiFactor)
+        .height(TRAY_PAD_HEIGHT * 0.62 * this.uiFactor)
+        .points([[TRAY_PAD_WIDTH * 0.36, 0], [TRAY_PAD_WIDTH * 0.72, TRAY_PAD_HEIGHT * 0.31],
+          [TRAY_PAD_WIDTH * 0.36, TRAY_PAD_HEIGHT * 0.62], [0, TRAY_PAD_HEIGHT * 0.31]])
+        .fill(entry.towerId.length > 0 ? TRAY_PAD_INNER_FILL : TRAY_PAD_EMPTY_INNER_FILL)
+        .strokeWidth(0)
+      if (entry.towerId.length > 0) {
+        Image($rawfile(entry.asset))
+          .width(TRAY_TOWER_SIZE * this.uiFactor)
+          .height(TRAY_TOWER_SIZE * this.uiFactor)
+          .objectFit(ImageFit.Contain)
+          .offset({ y: -TRAY_TOWER_LIFT * this.uiFactor })
+        if (entry.level > 0) {
+          Text(`${entry.level}`)
+            .fontSize(26 * this.uiFactor)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#ffffff')
+            .textShadow({ radius: 3 * this.uiFactor, color: '#0d2a12', offsetX: 0, offsetY: 2 * this.uiFactor })
+            .offset({ y: 30 * this.uiFactor })
+        }
+      }
+    }
+    .width(TRAY_PAD_WIDTH * this.uiFactor)
+    .height(TRAY_PAD_HEIGHT * this.uiFactor)
+    .position({
+      x: trayPadAt(this.designHeight, entry.index).x * this.uiFactor,
+      y: trayPadAt(this.designHeight, entry.index).y * this.uiFactor,
+    })
+    .onClick(() => {
+      if (entry.towerId.length > 0) {
+        this.engine.selectBuild(entry.towerId);
+      }
+      this.syncUi();
+    })
+  }
+
+  /**
+   * 炮塔槽栏内容：按原版共有 15 格，前 N 格放可建造的炮塔，其余是深色空格。
+   *
+   * 原版槽位里装的是一张张「炮塔卡」（同名塔会有多张），离线版没有卡牌背包，
+   * 这里按炮塔种类填充，数量受 `TRAY_CAPACITY` 限制；差异记在 plans 索引 D33。
+   */
   private buildTrayEntries(): BuildTrayEntry[] {
     const entries: BuildTrayEntry[] = [];
-    const deployed = this.engine.towers.slice(0, 3);
-    for (let index = 0; index < 3; index++) {
-      const tower = deployed[index];
-      const definition = tower
-        ? this.towerDefinitions.find((item: TowerDefinition) => item.id === tower.definitionId)
-        : undefined;
+    for (let index = 0; index < TRAY_CAPACITY; index++) {
+      const definition = index < this.towerDefinitions.length ? this.towerDefinitions[index] : undefined;
       entries.push({
         index: index,
         towerId: definition ? definition.id : '',
         asset: definition ? definition.asset : '',
-        level: tower ? tower.level : 0,
+        level: definition ? 1 : 0,
       });
     }
     return entries;

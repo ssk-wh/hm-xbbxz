@@ -290,7 +290,7 @@ const MAP_LAYOUTS: ChapterLayout[] = [
       { x: 458.5, y: 298.9 }, { x: 572.1, y: 362.3 },
     ]),
     startLives: 10,
-    backgroundTransform: { scale: 1.04, dx: -45, dy: 45 },
+    backgroundTransform: { scale: 1.04, dx: -42, dy: 42 },
   },
   {
     id: 3,
