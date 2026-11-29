@@ -157,12 +157,12 @@ export function worldNodeCenter(index: number): UiPoint {
 }
 
 /**
- * 炮塔图鉴（原版 upgrade 界面）布局，单位：750 宽设计稿。
- * 全部数值由参考图 `b367e00d…jpg`(480×853) 反查后 ×1.5625 得到，均为相对「分组块顶部」的偏移。
+ * 炮塔图鉴（原版 upgrade 界面）布局，单位：750 宽设计稿，均为相对「分组块顶部」的偏移。
+ * 数值来源：`apk示意图/游戏实际截图/炮塔界面1.png`、`炮塔界面2.png`(432×936) 实测后 ×1.7361；
+ * 绶带中心 y=333/551/772、组间距 218~221px、卡片约 92×100、四列铺满 x=20..414。
  */
 export interface TowerBookLayout {
   banner: UiRect;
-  master: UiRect;
   cardWidth: number;
   cardHeight: number;
   columnX: number[];
@@ -170,16 +170,24 @@ export interface TowerBookLayout {
 }
 
 export const TOWER_BOOK_LAYOUT: TowerBookLayout = {
-  banner: { x: 23, y: 0, width: 703, height: 98 },
-  master: { x: 475, y: 130, width: 241, height: 72 },
-  cardWidth: 152,
-  cardHeight: 193,
-  columnX: [100, 297, 494],
-  rowY: [216, 434],
+  banner: { x: 30, y: 0, width: 690, height: 73 },
+  cardWidth: 160,
+  cardHeight: 174,
+  columnX: [35, 212, 389, 566],
+  rowY: [96, 282],
 };
 
-/** 每个分组块（横幅 + 大师按钮 + 两行卡片）的纵向间距。 */
-export const TOWER_BOOK_GROUP_PITCH = 755;
+/** 分组之间的留白；分组高度由行数决定（见 `towerBookGroupHeight`）。 */
+export const TOWER_BOOK_GROUP_GAP = 40;
+
+/**
+ * 一个分组块的高度：横幅 + 若干行卡片 + 组间留白。
+ * 卡片数除以 4 得到行数（每行 4 张），超出 2 行的部分不参与布局。
+ */
+export function towerBookGroupHeight(rowCount: number): number {
+  const rows = Math.max(1, Math.min(TOWER_BOOK_LAYOUT.rowY.length, rowCount));
+  return TOWER_BOOK_LAYOUT.rowY[rows - 1] + TOWER_BOOK_LAYOUT.cardHeight + TOWER_BOOK_GROUP_GAP;
+}
 
 /** 顶栏元素，顶部锚定，长屏时不做竖直居中偏移。 */
 export const TOWER_BOOK_BACK: UiRect = { x: 20, y: 20, width: 72, height: 72 };

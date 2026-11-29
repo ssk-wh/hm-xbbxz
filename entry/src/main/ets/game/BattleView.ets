@@ -34,7 +34,7 @@ import {
   TOWER_BOOK_BACK,
   TOWER_BOOK_GEAR_PILL,
   TOWER_BOOK_GEM_PILL,
-  TOWER_BOOK_GROUP_PITCH,
+  towerBookGroupHeight,
   TOWER_BOOK_LAYOUT,
   UiRect,
   UI_HEIGHT,
@@ -271,10 +271,13 @@ interface TowerBookGroup {
 }
 const TOWER_BOOK_GROUPS: TowerBookGroup[] = [
   { series: 1, name: '机枪炮塔', color: '#e08a24' },
-  { series: 2, name: '导弹炮塔', color: '#d8534b' },
-  { series: 3, name: '剧毒炮塔', color: '#4a9e45' },
-  { series: 4, name: '冰冻炮塔', color: '#3d8fce' },
+  { series: 3, name: '剧毒炮塔', color: '#2e9e3a' },
+  { series: 4, name: '冰冻炮塔', color: '#2aa7d8' },
+  { series: 2, name: '喷射炮塔', color: '#b83ec8' },
 ];
+
+/** 每行卡片数，原版为 4 列。 */
+const TOWER_BOOK_COLUMNS = 4;
 
 @Component
 export struct BattleView {
@@ -955,17 +958,6 @@ export struct BattleView {
     return this.towerDefinitions.filter((item: TowerDefinition) => item.series === series);
   }
 
-  private towerBookStars(series: number): number {
-    const cards = this.towerBookCards(series);
-    let stars = 0;
-    for (const card of cards) {
-      const tower = this.engine.towers.find((item) => item.definitionId === card.id);
-      if (tower) {
-        stars += tower.level;
-      }
-    }
-    return stars;
-  }
 
   /** 轻量提示：原版用飘字，这里用居中 Toast 代替。 */
   private showTip(message: string): void {
@@ -1236,22 +1228,6 @@ export struct BattleView {
                   x: TOWER_BOOK_LAYOUT.banner.x * this.uiFactor,
                   y: TOWER_BOOK_LAYOUT.banner.y * this.uiFactor,
                 })
-              Image($rawfile(`${UI_ROOT}/ui/window/upgrade/card_star.png`))
-                .width(52 * this.uiFactor)
-                .height(52 * this.uiFactor)
-                .position({
-                  x: (TOWER_BOOK_LAYOUT.banner.x + 18) * this.uiFactor,
-                  y: (TOWER_BOOK_LAYOUT.banner.y + 23) * this.uiFactor,
-                })
-              Text(`总星数: ${this.towerBookStars(group.series)}`)
-                .fontSize(28 * this.uiFactor)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#ffffff')
-                .textShadow({ radius: 3 * this.uiFactor, color: '#5a2a00', offsetY: 2 * this.uiFactor })
-                .position({
-                  x: (TOWER_BOOK_LAYOUT.banner.x + 80) * this.uiFactor,
-                  y: (TOWER_BOOK_LAYOUT.banner.y + 30) * this.uiFactor,
-                })
               Text(group.name)
                 .fontSize(42 * this.uiFactor)
                 .fontWeight(FontWeight.Bold)
@@ -1264,32 +1240,20 @@ export struct BattleView {
                   y: (TOWER_BOOK_LAYOUT.banner.y + 26) * this.uiFactor,
                 })
 
-              // 炮塔大师按钮
-              Stack() {
-                Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_master.png`))
-                  .width(TOWER_BOOK_LAYOUT.master.width * this.uiFactor)
-                  .height(TOWER_BOOK_LAYOUT.master.height * this.uiFactor)
-                Text('炮塔大师')
-                  .fontSize(28 * this.uiFactor)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#ffffff')
-                  .textShadow({ radius: 3 * this.uiFactor, color: '#5b3a00', offsetY: 2 * this.uiFactor })
-              }
-              .width(TOWER_BOOK_LAYOUT.master.width * this.uiFactor)
-              .height(TOWER_BOOK_LAYOUT.master.height * this.uiFactor)
-              .position({
-                x: TOWER_BOOK_LAYOUT.master.x * this.uiFactor,
-                y: TOWER_BOOK_LAYOUT.master.y * this.uiFactor,
-              })
-              .onClick(() => this.showTip('炮塔大师：把同系列炮塔全部升至满级'))
-
               // 2×3 卡片网格
               ForEach(this.towerBookCards(group.series), (tower: TowerDefinition, index: number) => {
-                this.buildTowerBookCard(tower, towerBookCardRect(index % 3, Math.floor(index / 3)))
+                this.buildTowerBookCard(
+                  tower,
+                  towerBookCardRect(index % TOWER_BOOK_COLUMNS, Math.floor(index / TOWER_BOOK_COLUMNS)),
+                )
               }, (tower: TowerDefinition) => `tower_book_${group.series}_${tower.id}`)
             }
             .width(UI_WIDTH * this.uiFactor)
-            .height(TOWER_BOOK_GROUP_PITCH * this.uiFactor)
+            .height(
+              towerBookGroupHeight(
+                Math.ceil(this.towerBookCards(group.series).length / TOWER_BOOK_COLUMNS),
+              ) * this.uiFactor,
+            )
           }, (group: TowerBookGroup) => `tower_book_group_${group.series}`)
         }
         .width(UI_WIDTH * this.uiFactor)
