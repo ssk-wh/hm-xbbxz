@@ -51,7 +51,8 @@ export interface BuildTrayEntry {
 /** 顶栏章节进度条上的一个关卡节点。 */
 export interface TopLevelNode {
   levelNumber: number;
-  x: number;
+  /** 节点中心 x（设计稿坐标）。 */
+  centerX: number;
   art: string;
   artWidth: number;
   artHeight: number;
@@ -60,6 +61,15 @@ export interface TopLevelNode {
   showNumber: boolean;
   unlocked: boolean;
 }
+
+/** 顶栏关卡圆点间距（设计稿像素）。原版截图可见 13/14/当前/16/17 共 5 个节点。 */
+const TOP_LEVEL_SPACING = 96;
+/** 顶栏当前关节点中心 x（对齐原版 `Level/Node/current` 的 282+50）。 */
+const TOP_LEVEL_CENTER_X = 332;
+/** 节点容器高 96，令其中心 y=238，与 `level_bg.png` 暗槽中心（局部 y=40 + 底板 top 198）重合。 */
+const TOP_LEVEL_NODE_TOP = 190;
+/** 节点容器宽度，定位时按中心锚点回退半个宽度。 */
+const TOP_LEVEL_NODE_WIDTH = 120;
 
 interface ResultFrame {
   x: number;
@@ -447,7 +457,7 @@ export struct BattleView {
         .height(96 * this.uiFactor)
         .position({ x: 56.5 * this.uiFactor, y: 198 * this.uiFactor })
 
-      // 关卡圆点链：当前关 ±3 关，Boss 关用 Boss 图标，已通关用 level_bg_passed
+      // 关卡圆点链：当前关 ±2 关（原版截图共 5 个），Boss 关用 Boss 图标，已通关用 level_bg_passed
       ForEach(this.topLevelNodes(), (node: TopLevelNode, index: number) => {
         Stack() {
           if (node.passed) {
@@ -471,9 +481,12 @@ export struct BattleView {
               .textShadow({ radius: 2 * this.uiFactor, color: '#3b2a10', offsetX: 0, offsetY: 1 * this.uiFactor })
           }
         }
-        .width(120 * this.uiFactor)
+        .width(TOP_LEVEL_NODE_WIDTH * this.uiFactor)
         .height(96 * this.uiFactor)
-        .position({ x: node.x * this.uiFactor, y: 198 * this.uiFactor })
+        .position({
+          x: (node.centerX - TOP_LEVEL_NODE_WIDTH / 2) * this.uiFactor,
+          y: TOP_LEVEL_NODE_TOP * this.uiFactor,
+        })
         .onClick(() => this.onTopLevelTap(node))
       }, (node: TopLevelNode) => `top_level_${node.levelNumber}`)
 
@@ -533,16 +546,23 @@ export struct BattleView {
     .hitTestBehavior(HitTestMode.None)
   }
 
-  /** 顶栏关卡圆点：当前关 ±3 关，Boss 关用 Boss 图标，已通关用 level_bg_passed。 */
+  /**
+   * 顶栏关卡圆点链。
+   *
+   * 底板 `level_bg.png`（551×96，全局 x=56.5~607.5）中间是一条**水平凹槽**
+   * （局部 x=110~530），关卡节点就嵌在这条槽上。
+   * 当前关固定在原版的 x=332（`Level/Node/current` 中心），其余节点左右等距排布。
+   */
   private topLevelNodes(): TopLevelNode[] {
     const current = this.level.originalLevelId ?? 1;
     const nodes: TopLevelNode[] = [];
-    const start = Math.max(1, current - 3);
-    const end = current + 3;
+    const start = Math.max(1, current - 2);
+    const end = current + 2;
     const total = end - start + 1;
-    // 与原版一致：圆点沿 level_bg 底板均匀排布。
-    const spacing = total > 1 ? 92 : 0;
-    const firstX = 56.5 + (551 - 96) / 2 - spacing * (total - 1) / 2;
+    const spacing = TOP_LEVEL_SPACING;
+    // 当前关在第 (current - start) 位，中心固定 332。
+    const currentIndex = current - start;
+    const firstCenter = TOP_LEVEL_CENTER_X - currentIndex * spacing;
     for (let level = start; level <= end; level++) {
       const definition = levels.find((item: LevelDefinition) => (item.originalLevelId ?? 0) === level);
       const isBoss = definition ? definition.bossLevel === true : false;
@@ -550,7 +570,7 @@ export struct BattleView {
       const passed = level < current;
       nodes.push({
         levelNumber: level,
-        x: firstX + (level - start) * spacing,
+        centerX: firstCenter + (level - start) * spacing,
         art: passed
           ? 'level_bg_passed.png'
           : isEndBoss
