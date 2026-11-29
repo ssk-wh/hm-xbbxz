@@ -1443,12 +1443,9 @@ export struct BattleView {
    */
   @Builder
   private buildResultOverlay() {
+    // 原版 0.12.30 结算时**不压暗**背景：连拍对比横幅出现前后，战场亮度比 1.001。
+    // 因此这里只放横幅本身，不再铺全屏黑幕。
     Stack() {
-      Rect()
-        .width('100%')
-        .height('100%')
-        .fill('#66000000')
-
       Stack() {
         // 层级顺序对齐原版：羽翼 → 旗帜 → 底框 → 标题。
         // ArkUI 里后声明的在上层，底框必须压住旗羽内缘，否则横幅会被羽翼割断。
@@ -1459,7 +1456,7 @@ export struct BattleView {
           .height(this.resultLayout().wingL.h * this.uiFactor)
           .position({
             x: (this.resultLayout().wingL.x - this.resultAnim.wing) * this.uiFactor,
-            y: this.resultLayout().wingL.y * this.uiFactor,
+            y: (this.resultLayout().wingL.y + this.resultOffsetY()) * this.uiFactor,
           })
           .scale({ x: -1, y: 1 })
           .opacity(this.resultAnim.alpha)
@@ -1468,7 +1465,7 @@ export struct BattleView {
           .height(this.resultLayout().wingR.h * this.uiFactor)
           .position({
             x: (this.resultLayout().wingR.x + this.resultAnim.wing) * this.uiFactor,
-            y: this.resultLayout().wingR.y * this.uiFactor,
+            y: (this.resultLayout().wingR.y + this.resultOffsetY()) * this.uiFactor,
           })
           .opacity(this.resultAnim.alpha)
 
@@ -1478,7 +1475,7 @@ export struct BattleView {
           .height(this.resultLayout().flagL.h * this.uiFactor)
           .position({
             x: (this.resultLayout().flagL.x - this.resultAnim.flag) * this.uiFactor,
-            y: (this.resultLayout().flagL.y + this.resultAnim.flagDrop) * this.uiFactor,
+            y: (this.resultLayout().flagL.y + this.resultAnim.flagDrop + this.resultOffsetY()) * this.uiFactor,
           })
           .scale({ x: -1, y: 1 })
           .opacity(this.resultAnim.alpha * this.resultAnim.flagAlpha)
@@ -1487,7 +1484,7 @@ export struct BattleView {
           .height(this.resultLayout().flagR.h * this.uiFactor)
           .position({
             x: (this.resultLayout().flagR.x + this.resultAnim.flag) * this.uiFactor,
-            y: (this.resultLayout().flagR.y + this.resultAnim.flagDrop) * this.uiFactor,
+            y: (this.resultLayout().flagR.y + this.resultAnim.flagDrop + this.resultOffsetY()) * this.uiFactor,
           })
           .opacity(this.resultAnim.alpha * this.resultAnim.flagAlpha)
 
@@ -1497,7 +1494,7 @@ export struct BattleView {
           .height(this.resultLayout().bg.h * this.uiFactor)
           .position({
             x: this.resultLayout().bg.x * this.uiFactor,
-            y: this.resultLayout().bg.y * this.uiFactor,
+            y: (this.resultLayout().bg.y + this.resultOffsetY()) * this.uiFactor,
           })
           .scale({ x: this.resultAnim.bg, y: this.resultAnim.bg })
           .opacity(this.resultAnim.alpha)
@@ -1508,7 +1505,7 @@ export struct BattleView {
           .height(this.resultLayout().title.h * this.uiFactor)
           .position({
             x: this.resultLayout().title.x * this.uiFactor,
-            y: this.resultLayout().title.y * this.uiFactor,
+            y: (this.resultLayout().title.y + this.resultOffsetY()) * this.uiFactor,
           })
           .scale({ x: this.resultAnim.title, y: this.resultAnim.title })
           .opacity(this.resultAnim.alpha)
@@ -1575,7 +1572,7 @@ export struct BattleView {
   }
 
   /**
-   * 结算横幅节点在 750×1334 画布上的位置（LEFT-TOP 原点，单位与设计稿一致）。
+   * 结算横幅节点在 750×1334 设计稿上的位置（LEFT-TOP 原点，单位与设计稿一致）。
    *
    * | 节点 | 通关 Pass | 失败 Fail |
    * |---|---|---|
@@ -1583,9 +1580,22 @@ export struct BattleView {
    * | Title | 190.5, 436.5, 369×123 | 186.5, 409, 377×128 |
    * | Flag L/R | 136.5 / 486.5, 407, 127×110 | 112.5 / 514.5, 387.5, 123×107 |
    * | WIng L/R | 114.5 / 516.5, 442.5, 119×107 | 115 / 515, 419.5, 120×107 |
+   *
+   * 数值本身是 prefab 的 1334 基准；实际绘制时整体叠加 {@link resultOffsetY}。
    */
   private resultLayout(): ResultLayout {
     return this.phase === 'victory' ? RESULT_LAYOUT_PASS : RESULT_LAYOUT_FAIL;
+  }
+
+  /**
+   * 结算横幅相对 1334 设计稿的纵向偏移。
+   *
+   * 0.12.30 实测：1080×2340 屏（designHeight=1625）中「通关成功」标题顶部
+   * 在 y=581.9，而 prefab 基准是 436.5，差值 145.4 ≈ (1625-1334)/2。
+   * 因此原版把整组横幅**竖直居中**在动态画布上，而不是钉死 1334 坐标。
+   */
+  private resultOffsetY(): number {
+    return (this.designHeight - UI_HEIGHT) / 2;
   }
 
   /** 动画关键帧时间点（秒），与原版 DOTween 序列一一对应。 */

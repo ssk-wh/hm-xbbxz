@@ -123,6 +123,31 @@ test('keeps the result banner matching the recovered prefab rects', () => {
   assert.deepEqual(fail.wingR, { x: 515, y: 419.5, w: 120, h: 107 });
 });
 
+test('centers the result banner vertically on the dynamic canvas without dimming', () => {
+  // 0.12.30 实测：1080×2340 屏（designHeight=1625）标题顶部 y=581.9；
+  // prefab 基准 436.5，差值 145.4 ≈ (1625-1334)/2，说明整组横幅竖直居中。
+  assert.match(
+    BATTLE,
+    /private resultOffsetY\(\): number \{\s*return \(this\.designHeight - UI_HEIGHT\) \/ 2;/,
+    'resultOffsetY must center the banner on the dynamic canvas',
+  );
+
+  const overlay = BATTLE.slice(
+    BATTLE.indexOf('private buildResultOverlay()'),
+    BATTLE.indexOf('private mergeSelectedTower()'),
+  );
+  for (const key of ['wingL', 'wingR', 'flagL', 'flagR', 'bg', 'title']) {
+    assert.match(
+      overlay,
+      new RegExp(`y: \\([^\\n]*resultLayout\\(\\)\\.${key}\\.y[^\\n]*resultOffsetY\\(\\)`),
+      `${key} must add the vertical centering offset`,
+    );
+  }
+
+  // 原版结算不压暗战场：连拍横幅前后亮度比 1.001，不得铺全屏黑幕。
+  assert.doesNotMatch(overlay, /#66000000/, 'result overlay must not dim the battlefield');
+});
+
 test('matches the recovered original result timings', () => {
   const passBlock = /const RESULT_TIMELINE_PASS: ResultTimeline = \{([\s\S]*?)\n\};/.exec(BATTLE);
   const failBlock = /const RESULT_TIMELINE_FAIL: ResultTimeline = \{([\s\S]*?)\n\};/.exec(BATTLE);
