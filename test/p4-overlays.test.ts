@@ -105,6 +105,6 @@ test('wires tower book and wave warnings into the battle screen', () => {
     assert.ok(BATTLE.includes(asset), `${asset} must be wired into BattleView`);
   }
   // 底栏左侧「炮塔」按钮打开图鉴，中央「建造」仍切换炮塔槽栏。
-  assert.match(BATTLE, /button_upgrade[.]png[\s\S]{0,240}this[.]toggleTowerBook\(\)/);
+  assert.match(BATTLE, /button_upgrade_1[.]png[\s\S]{0,240}this[.]toggleTowerBook\(\)/);
   assert.match(BATTLE, /button_construct[.]png[\s\S]{0,240}this[.]toggleBuildTray\(\)/);
 });

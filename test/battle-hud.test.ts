@@ -54,12 +54,12 @@ test('rebuilds the top bar from the original level progress artwork', () => {
 test('rebuilds the bottom bar from the original menu artwork', () => {
   for (const asset of [
     'ui/window/entrance/bottom_menu_bg.png',
-    'ui/window/entrance/button_upgrade.png',
+    'ui/window/entrance/button_upgrade_1.png',
     'ui/window/entrance/button_furry.png',
     'ui/window/entrance/button_construct.png',
     'ui/window/entrance/coin_bg.png',
     'ui/window/entrance/button_turbo.png',
-    'ui/window/entrance/button_shop.png',
+    'ui/window/entrance/button_shop_1.png',
   ]) {
     assert.ok(existsSync(`${RAW}/${UI_ROOT}/${asset}`), asset);
   }
@@ -67,12 +67,15 @@ test('rebuilds the bottom bar from the original menu artwork', () => {
   const bottom = battleBlock('private buildBottomBar()', 'private toggleSpeed()');
   assert.match(bottom, /bottom_menu_bg[.]png/);
   assert.match(bottom, /703 \* this[.]uiFactor/);
-  // 原版 Rect：Upgrade(12) / Fury(134) / Construct(251) / Turbo(462.5) / Shop/Button(609,132×146)
+  // 原版 Rect：Upgrade(12) / Fury(134) / Construct(251) / Turbo(462.5) / Shop(612)
   assert.match(bottom, /12 \* this[.]uiFactor/);
   assert.match(bottom, /134 \* this[.]uiFactor/);
   assert.match(bottom, /251 \* this[.]uiFactor/);
   assert.match(bottom, /462[.]5 \* this[.]uiFactor/);
-  assert.match(bottom, /609 \* this[.]uiFactor/);
+  assert.match(bottom, /612 \* this[.]uiFactor/);
+  // 底栏图标必须是原版绿炮/蓝商店（_1 变体），不是卡牌/宝箱变体
+  assert.match(bottom, /button_upgrade_1[.]png/);
+  assert.match(bottom, /button_shop_1[.]png/);
   // 高屏贴底：所有底栏元素随 designHeight 下移
   assert.match(bottom, /bottomOffset\(\)/);
   // 倍速必须挂在 Turbo 贴图上
@@ -87,8 +90,8 @@ test('rebuilds the bottom bar from the original menu artwork', () => {
   // 内部贴图用绝对坐标，Stack 原点必须归零，否则底栏被画到屏幕外。
   assert.match(bottom, /\.height\(this[.]designHeight \* this[.]uiFactor\)[\s\S]*\.position\(\{ x: 0, y: 0 \}\)/);
   assert.doesNotMatch(bottom, /y: UI_HEIGHT \* this[.]uiFactor - 200 \* this[.]uiFactor/);
-  // 标签同样用绝对坐标（原版 prefab Text 节点：炮塔 1254.5、LV.1 1213.5、倒计时 1192）
-  assert.match(bottom, /buildBottomLabel\('炮塔', 12[.]5, 1254[.]5/);
+  // 标签同样用绝对坐标（原版 prefab Text 节点：炮塔 1254.5+14 居中、LV.1 1213.5、倒计时 1192）
+  assert.match(bottom, /buildBottomLabel\('炮塔', 12[.]5, 1268[.]5/);
   assert.match(bottom, /buildBottomLabel\('LV[.]1', 315, 1213[.]5/);
   assert.match(bottom, /buildBottomLabel\('00:00:00', 139, 1192[.]2/);
 });
