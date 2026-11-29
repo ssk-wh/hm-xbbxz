@@ -85,6 +85,12 @@ test('wires tower book and wave warnings into the battle screen', () => {
   assert.match(BATTLE, /this[.]level[.]enemyHint !== undefined[\s\S]{0,80}this[.]triggerEnemyHint\(\)/);
   assert.match(BATTLE, /this[.]level[.]bossLevel === true[\s\S]{0,80}this[.]triggerBossWarning\(\)/);
   assert.doesNotMatch(BATTLE, /waveHasBoss/);
+  // ArkUI 后声明在上层：城墙翼必须先于 Head/Title 声明，否则会压住 BOSS 字样。
+  const banner = BATTLE.slice(BATTLE.indexOf('private buildBossBanner()'), BATTLE.indexOf('private buildBossWarning()'));
+  assert.ok(
+    banner.indexOf('hint_boss_wing_top.png') < banner.indexOf('hint_boss_title.png'),
+    'wings must be declared before the title so the title stays on top',
+  );
   // Boss 横幅 7 张原版图
   for (const asset of [
     'ui/window/level/hint_boss_banner.png',

@@ -1,6 +1,6 @@
 # 接手速查（START HERE）
 
-**任务**：把《小兵别嚣张》复刻成鸿蒙应用。**当前阶段**：战斗界面 + 结算界面按原版重做（用户判定"完全谈不上复刻"）。
+**任务**：把《小兵别嚣张》复刻成鸿蒙应用。**当前阶段**：P0–P4 已全部落地（2026-11-29），**等待真机截图对比验证**。
 
 ## 必读顺序
 
@@ -13,10 +13,15 @@
 
 ## 立刻要做的第一件事
 
-**P0：重做结算界面**。当前结算有星星/奖励/下一关按钮，原版**全部没有** —— 原版是纯动画覆盖层（`hint_pass_*` / `hint_fail_*`），通关 1.3833s 后自动进下一关，失败 1.0333s 后 2s 自动重开。
+**真机截图对比验证**（用户暂时无真机，2026-11-29）。代码层面 P0 结算 / P1 HUD / P2 地图 / P3 浮动层 / P4 弹窗预警都已实现，`npm test` 93/93 且 `assembleHap` 成功；但按铁律"编译通过 ≠ 视觉一致"，必须实机截图逐屏对比原版才算还原。
 
-原版图已在仓库：`hm-xbbxz/entry/src/main/resources/rawfile/game_assets/ui/ui/window/level/`
-精确坐标见主文档 §3.7 / §3.8。
+手机恢复无线调试后：
+1. Hokit WebTransfer 上传最新 HAP 并在手机端签名安装
+2. 进战斗页截 4 张：顶栏 + 地图/底栏、炮塔图鉴、敌人预警、Boss 关预警
+3. 通关 / 失败各截一段动画，对比 `preview/result-check/pass.png` / `fail.png`
+4. 差异记回主文档 §4，继续微调
+
+> 注意：Boss 横幅的城墙翼位置、敌人预警 Bar 滑入终点是**按对称近似**的，真机优先校准这两处。
 
 ## 环境
 
@@ -36,7 +41,7 @@
 
 ```bash
 cd D:/my_projects/xbbxz/hm-xbbxz
-npm test                                     # 70 项回归
+npm test                                     # 93 项回归
 npm run verify:offline -- --out=../preview/offline-verify/<ts>   # 构建+包校验
 npm run verify:device -- --skip-install --target=192.168.3.175:33865 --out=../preview/<名称>
 ```
@@ -51,9 +56,11 @@ npm run verify:device -- --skip-install --target=192.168.3.175:33865 --out=../pr
 - 完成一步立即提交 Git（emoji + 中文简述）
 - 临时产物放 `.tmp*` 或仓库外 `preview`，**不提交** HAP/日志/签名材料
 
-## 当前未提交的改动
+## 范围边界（用户已拍板）
 
-- `.qoder/skills/xbbxz-offline-port/scripts/hokit-upload.mjs`：超时 120s→300s
-- `scripts/verify-offline.mjs`：`startApp` 加 force-stop；点击改为按布局树文本反查
+**不做排行榜**（2026-11-29 明确确认）。不要为它做任何 UI、本地高分榜、存储或联网设计。
+同类不实现：实名认证、登录、广告、支付、联网更新；鸿蒙端不申请 INTERNET 权限。
 
-接手后建议先 `git status` 确认，再决定是否先提交这两项。
+## 当前状态
+
+工作区干净，最新提交 `a50fac0`。`build-local.ps1` 在 PowerShell 5.1 下会因 `java -version` 的 stderr 触发 `ErrorActionPreference=Stop` 中断；改用直接调用 `hvigorw.bat assembleHap` 并设好 `JAVA_HOME` / `DEVECO_SDK_HOME` / `DEVECO_NODE_HOME` / `HVIGOR_USER_HOME`。

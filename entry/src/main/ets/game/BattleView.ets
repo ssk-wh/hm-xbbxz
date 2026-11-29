@@ -1031,14 +1031,8 @@ export struct BattleView {
         Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_banner.png`))
           .width(504 * this.uiFactor)
           .height(122 * this.uiFactor)
-        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_head.png`))
-          .width(305 * this.uiFactor)
-          .height(178 * this.uiFactor)
-        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_title.png`))
-          .width(269 * this.uiFactor)
-          .height(91 * this.uiFactor)
-
         // 城墙翼三段，左右镜像。原版只给出尺寸，位置按 Head 两侧对称近似。
+        // 注意 ArkUI 后声明在上层：翼必须在 Head / Title 之前，否则会压住 BOSS 字样。
         Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_wing_top.png`))
           .width(129 * this.uiFactor).height(40 * this.uiFactor)
           .position({ x: 20 * this.uiFactor, y: 10 * this.uiFactor })
@@ -1060,6 +1054,13 @@ export struct BattleView {
           .width(102 * this.uiFactor).height(22 * this.uiFactor)
           .position({ x: 369 * this.uiFactor, y: 92 * this.uiFactor })
           .scale({ x: -1, y: 1 })
+
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_head.png`))
+          .width(305 * this.uiFactor)
+          .height(178 * this.uiFactor)
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_title.png`))
+          .width(269 * this.uiFactor)
+          .height(91 * this.uiFactor)
       }
       .width(504 * this.uiFactor)
       .height(178 * this.uiFactor)
