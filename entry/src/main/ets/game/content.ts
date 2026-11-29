@@ -731,6 +731,7 @@ function createLevelDefinitions(): LevelDefinition[] {
       chapter: source.chapter,
       originalLevelId: source.id,
       bossLevel,
+      enemyHint: source.enemyHint ?? undefined,
       enemyHp,
     };
     return definition;

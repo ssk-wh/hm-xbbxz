@@ -21,10 +21,12 @@ import { levels, chapters } from './content';
 import { BattleRenderer } from './renderer';
 import {
   BOSS_WARNING_DURATION,
+  BossBannerAnimation,
   clamp01,
   easeOutCubic,
   ENEMY_HINT_HIDDEN_X,
   ENEMY_HINT_TOTAL_SECONDS,
+  sampleBossBanner,
   sampleBossWarning,
   sampleEnemyHint,
 } from './battleTimelines';
@@ -287,6 +289,7 @@ export struct BattleView {
   @State showTowerBook: boolean = false;
   @State enemyHintBarX: number = ENEMY_HINT_HIDDEN_X;
   @State bossWarningAlpha: number = 0;
+  @State bossBannerAnim: BossBannerAnimation = { alpha: 0, scale: 0.8 };
   @State tip: string = '';
   @State uiFactor: number = 1;
   @State left: number = 0;
@@ -367,6 +370,12 @@ export struct BattleView {
     paths.push(`${UI_ROOT}/ui/window/upgrade/card_star.png`);
     // P4 弹窗 / 预警素材（Image 组件可直接 $rawfile，这里预加载避免首帧空白）。
     paths.push(`${UI_ROOT}/ui/window/entrance/boss_warning.png`);
+    paths.push(`${UI_ROOT}/ui/window/level/hint_boss_banner.png`);
+    paths.push(`${UI_ROOT}/ui/window/level/hint_boss_head.png`);
+    paths.push(`${UI_ROOT}/ui/window/level/hint_boss_title.png`);
+    paths.push(`${UI_ROOT}/ui/window/level/hint_boss_wing_top.png`);
+    paths.push(`${UI_ROOT}/ui/window/level/hint_boss_wing_middle.png`);
+    paths.push(`${UI_ROOT}/ui/window/level/hint_boss_wing_bottom.png`);
     paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_bar.png`);
     paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_icon.png`);
     paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_warn.png`);
@@ -430,6 +439,7 @@ export struct BattleView {
         if (this.phase === 'running' || this.phase === 'preparation') {
           this.buildEnemyHint();
         }
+        this.buildBossBanner();
         this.buildBossWarning();
         if (this.phase === 'victory' || this.phase === 'defeat') {
           this.buildResultOverlay();
@@ -803,12 +813,14 @@ export struct BattleView {
     this.stopBossWarning();
     this.bossWarningStart = Date.now();
     this.bossWarningAlpha = 0;
+    this.bossBannerAnim = { alpha: 0, scale: 0.8 };
     this.bossWarningDriver = setInterval(() => this.tickBossWarning(), 33);
   }
 
   private tickBossWarning(): void {
     const elapsed = (Date.now() - this.bossWarningStart) / 1000;
     this.bossWarningAlpha = sampleBossWarning(elapsed);
+    this.bossBannerAnim = sampleBossBanner(elapsed);
     if (elapsed >= BOSS_WARNING_DURATION) {
       this.stopBossWarning();
     }
@@ -1009,6 +1021,53 @@ export struct BattleView {
     .height(97 * this.uiFactor)
     .position({ x: 630.4 * this.uiFactor, y: 325 * this.uiFactor })
     .onClick(() => this.triggerEnemyHint())
+  }
+
+  /** 原版 hint_level_boss 横幅：Head + Title + 三段左右镜像城墙翼，2.0833s。 */
+  @Builder
+  private buildBossBanner() {
+    if (this.bossBannerAnim.alpha > 0) {
+      Stack() {
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_banner.png`))
+          .width(504 * this.uiFactor)
+          .height(122 * this.uiFactor)
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_head.png`))
+          .width(305 * this.uiFactor)
+          .height(178 * this.uiFactor)
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_title.png`))
+          .width(269 * this.uiFactor)
+          .height(91 * this.uiFactor)
+
+        // 城墙翼三段，左右镜像。原版只给出尺寸，位置按 Head 两侧对称近似。
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_wing_top.png`))
+          .width(129 * this.uiFactor).height(40 * this.uiFactor)
+          .position({ x: 20 * this.uiFactor, y: 10 * this.uiFactor })
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_wing_top.png`))
+          .width(129 * this.uiFactor).height(40 * this.uiFactor)
+          .position({ x: 355 * this.uiFactor, y: 10 * this.uiFactor })
+          .scale({ x: -1, y: 1 })
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_wing_middle.png`))
+          .width(119 * this.uiFactor).height(30 * this.uiFactor)
+          .position({ x: 25 * this.uiFactor, y: 56 * this.uiFactor })
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_wing_middle.png`))
+          .width(119 * this.uiFactor).height(30 * this.uiFactor)
+          .position({ x: 360 * this.uiFactor, y: 56 * this.uiFactor })
+          .scale({ x: -1, y: 1 })
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_wing_bottom.png`))
+          .width(102 * this.uiFactor).height(22 * this.uiFactor)
+          .position({ x: 33 * this.uiFactor, y: 92 * this.uiFactor })
+        Image($rawfile(`${UI_ROOT}/ui/window/level/hint_boss_wing_bottom.png`))
+          .width(102 * this.uiFactor).height(22 * this.uiFactor)
+          .position({ x: 369 * this.uiFactor, y: 92 * this.uiFactor })
+          .scale({ x: -1, y: 1 })
+      }
+      .width(504 * this.uiFactor)
+      .height(178 * this.uiFactor)
+      .position({ x: 123 * this.uiFactor, y: 382 * this.uiFactor })
+      .scale({ x: this.bossBannerAnim.scale, y: this.bossBannerAnim.scale })
+      .opacity(this.bossBannerAnim.alpha)
+      .hitTestBehavior(HitTestMode.None)
+    }
   }
 
   /** 原版 Boss 预警：boss_warning.png 全屏红闪两次。 */
@@ -1662,28 +1721,18 @@ export struct BattleView {
   private handleBattleEvent(event: BattleEvent): void {
     this.audio.play(event.kind);
     if (event.kind === 'wave' && event.value > 0) {
-      this.triggerEnemyHint();
-      if (this.waveHasBoss(event.value)) {
+      // 原版只有 prop_level.EnemyHint 非空的关卡才显示敌人预警（大部分关卡为 null）。
+      if (this.level.enemyHint !== undefined) {
+        this.triggerEnemyHint();
+      }
+      // 原版 Boss 预警由 prop_level.Type == 1 触发（每 5 关一个），不是"波次里有 boss 敌人"。
+      if (this.level.bossLevel === true) {
         this.triggerBossWarning();
       }
     }
     if (event.kind === 'kill' || event.kind === 'sell') {
       this.persistCoins();
     }
-  }
-
-  private waveHasBoss(waveNumber: number): boolean {
-    const wave = this.level.waves[waveNumber - 1];
-    if (!wave) {
-      return false;
-    }
-    for (const group of wave.groups) {
-      const definition = this.enemyDefinitions.find((item: EnemyDefinition) => item.id === group.enemyId);
-      if (definition?.boss === true) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private persistCoins(): void {

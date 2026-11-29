@@ -6,6 +6,8 @@ import {
   ENEMY_HINT_HIDDEN_X,
   ENEMY_HINT_SHOWN_X,
   ENEMY_HINT_TOTAL_SECONDS,
+  BOSS_BANNER_DURATION,
+  sampleBossBanner,
   sampleBossWarning,
   sampleEnemyHint,
 } from '../entry/src/main/ets/game/battleTimelines';
@@ -37,6 +39,26 @@ test('boss warning flashes twice over 2.2 seconds', () => {
   assert.ok(sampleBossWarning(0.283) > 0 && sampleBossWarning(0.283) < 1);
 });
 
+test('boss banner fades in, holds, then fades out over 2.0833s', () => {
+  assert.equal(BOSS_BANNER_DURATION, 2.0833);
+  assert.equal(sampleBossBanner(0).alpha, 0);
+  assert.ok(sampleBossBanner(0.125).alpha > 0 && sampleBossBanner(0.125).alpha < 1);
+  assert.equal(sampleBossBanner(0.25).alpha, 1);
+  assert.equal(sampleBossBanner(0.25).scale, 1);
+  assert.equal(sampleBossBanner(1.6).alpha, 1);
+  assert.ok(sampleBossBanner(1.9).alpha < 1 && sampleBossBanner(1.9).alpha > 0);
+  assert.equal(sampleBossBanner(2.0833).alpha, 0);
+});
+
+test('level definitions expose the original EnemyHint and Type fields', () => {
+  const model = readFileSync('entry/src/main/ets/game/model.ts', 'utf8');
+  const content = readFileSync('entry/src/main/ets/game/content.ts', 'utf8');
+  assert.match(model, /enemyHint[?]: number/);
+  assert.match(model, /bossLevel[?]: boolean/);
+  assert.match(content, /enemyHint: source[.]enemyHint [?][?] undefined/);
+  assert.match(content, /bossLevel = source[.]type === 1/);
+});
+
 test('ships the original enemy hint, boss warning and tower book artwork', () => {
   for (const asset of [
     'ui/window/entrance/hint_enemy_bar.png',
@@ -56,10 +78,25 @@ test('wires tower book and wave warnings into the battle screen', () => {
   assert.doesNotMatch(BATTLE, /tower_master_bg[.]png/);
   assert.match(BATTLE, /private buildTowerBook\(\)/);
   assert.match(BATTLE, /private buildEnemyHint\(\)/);
+  assert.match(BATTLE, /private buildBossBanner\(\)/);
   assert.match(BATTLE, /private buildBossWarning\(\)/);
   assert.match(BATTLE, /if \(this[.]showTowerBook\)[\s\S]*this[.]buildTowerBook\(\)/);
-  assert.match(BATTLE, /event[.]kind === 'wave'[\s\S]*this[.]triggerEnemyHint\(\)/);
-  assert.match(BATTLE, /this[.]waveHasBoss\(event[.]value\)[\s\S]*this[.]triggerBossWarning\(\)/);
+  // 原版触发条件：EnemyHint 非空 + prop_level.Type==1（不是"波次里有 boss 敌人"）。
+  assert.match(BATTLE, /this[.]level[.]enemyHint !== undefined[\s\S]{0,80}this[.]triggerEnemyHint\(\)/);
+  assert.match(BATTLE, /this[.]level[.]bossLevel === true[\s\S]{0,80}this[.]triggerBossWarning\(\)/);
+  assert.doesNotMatch(BATTLE, /waveHasBoss/);
+  // Boss 横幅 7 张原版图
+  for (const asset of [
+    'ui/window/level/hint_boss_banner.png',
+    'ui/window/level/hint_boss_head.png',
+    'ui/window/level/hint_boss_title.png',
+    'ui/window/level/hint_boss_wing_top.png',
+    'ui/window/level/hint_boss_wing_middle.png',
+    'ui/window/level/hint_boss_wing_bottom.png',
+  ]) {
+    assert.ok(existsSync(`${RAW}/${UI_ROOT}/${asset}`), asset);
+    assert.ok(BATTLE.includes(asset), `${asset} must be wired into BattleView`);
+  }
   // 底栏左侧「炮塔」按钮打开图鉴，中央「建造」仍切换炮塔槽栏。
   assert.match(BATTLE, /button_upgrade[.]png[\s\S]{0,240}this[.]toggleTowerBook\(\)/);
   assert.match(BATTLE, /button_construct[.]png[\s\S]{0,240}this[.]toggleBuildTray\(\)/);

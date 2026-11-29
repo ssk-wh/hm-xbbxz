@@ -121,7 +121,10 @@ export interface LevelDefinition {
   recommendedPower: number;
   chapter?: number;
   originalLevelId?: number;
+  /** 原版 `prop_level.Type == 1`：Boss 关，每 5 关一个。 */
   bossLevel?: boolean;
+  /** 原版 `prop_level.EnemyHint`：非空才显示敌人预警，大部分关卡为 null。 */
+  enemyHint?: number;
   enemyHp?: Record<string, number>;
 }
 

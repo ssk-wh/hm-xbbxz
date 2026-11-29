@@ -36,6 +36,33 @@ export function sampleEnemyHint(elapsed: number): number {
   return ENEMY_HINT_SHOWN_X + (ENEMY_HINT_HIDDEN_X - ENEMY_HINT_SHOWN_X) * t;
 }
 
+/** Boss 预警横幅总时长（原版 hint_level_boss，2.0833s）。 */
+export const BOSS_BANNER_DURATION = 2.0833;
+
+export interface BossBannerAnimation {
+  alpha: number;
+  scale: number;
+}
+
+/**
+ * Boss 预警横幅：0→0.25s 淡入放大，0.25→1.6s 停留，1.6→2.0833s 淡出。
+ * 横幅关键帧未在已提取数据中出现，按原版常见节奏近似；红闪关键帧是查实的。
+ */
+export function sampleBossBanner(elapsed: number): BossBannerAnimation {
+  if (elapsed <= 0 || elapsed >= BOSS_BANNER_DURATION) {
+    return { alpha: 0, scale: 0.8 };
+  }
+  if (elapsed < 0.25) {
+    const t = easeOutCubic(elapsed / 0.25);
+    return { alpha: t, scale: 0.8 + 0.2 * t };
+  }
+  if (elapsed > 1.6) {
+    const t = clamp01((elapsed - 1.6) / (BOSS_BANNER_DURATION - 1.6));
+    return { alpha: 1 - t, scale: 1 };
+  }
+  return { alpha: 1, scale: 1 };
+}
+
 /** Boss 预警红闪：0→0.567 涨到 1 →1.1333 归零 →1.6667 再涨 →2.2 归零。 */
 const BOSS_WARNING_KEYS: number[] = [0, 0.567, 1.1333, 1.6667, 2.2];
 const BOSS_WARNING_VALUES: number[] = [0, 1, 0, 1, 0];
