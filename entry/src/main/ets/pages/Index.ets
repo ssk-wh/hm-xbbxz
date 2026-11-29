@@ -6,7 +6,7 @@ import { ChapterSummary, chapters, heroDefinitions, levels, skills, towerDefinit
 import { HeroDefinition, LevelDefinition, SkillDefinition, TowerDefinition } from '../game/model';
 import { PlayerProfile } from '../game/profile';
 import { ProfileStore } from '../game/storage';
-import { UI_HEIGHT, UI_ROOT, UI_WIDTH, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait, uiScale } from '../ui/uiLayout';
+import { UI_HEIGHT, UI_ROOT, UI_WIDTH, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait } from '../ui/uiLayout';
 
 type EntrancePanel = '' | 'hero' | 'skill' | 'settings' | 'shop' | 'upgrade';
 
@@ -19,6 +19,7 @@ struct Index {
   @State private panel: EntrancePanel = '';
   @State private tip: string = '';
   @State private uiFactor: number = 1;
+  @State private designHeight: number = UI_HEIGHT;
   @State private left: number = 0;
   @State private top: number = 0;
   private store: ProfileStore | undefined;
@@ -57,7 +58,7 @@ struct Index {
             .backgroundColor('#CC21384F')
             .borderRadius(18 * this.uiFactor)
             .padding({ left: 24 * this.uiFactor, right: 24 * this.uiFactor, top: 12 * this.uiFactor, bottom: 12 * this.uiFactor })
-            .position({ x: 375 * this.uiFactor, y: 1045 * this.uiFactor })
+            .position({ x: 375 * this.uiFactor, y: this.designHeight * 0.64 * this.uiFactor })
             .translate({ x: '-50%' })
         }
 
@@ -66,7 +67,7 @@ struct Index {
         }
       }
       .width(UI_WIDTH * this.uiFactor)
-      .height(UI_HEIGHT * this.uiFactor)
+      .height(this.designHeight * this.uiFactor)
       .position({ x: this.left, y: this.top })
 
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/boarder.png`))
@@ -91,45 +92,54 @@ struct Index {
 
   @Builder
   private buildLevelStrip() {
+    // 原版 rect：level_bg (56.5, top 76.5) 551x96，凹槽中心线与节点中心 107.5 对齐。
     Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_bg.png`))
       .width(551 * this.uiFactor)
       .height(96 * this.uiFactor)
-      .position({ x: 99.5 * this.uiFactor, y: 26 * this.uiFactor })
+      .position({ x: 56.5 * this.uiFactor, y: 76.5 * this.uiFactor })
 
-    // 原版凹槽里的黄色进度条：从凹槽左端一直填到当前关圆点中心。
     Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_bg_passed.png`))
       .width(this.levelProgressWidth() * this.uiFactor)
-      .height(24 * this.uiFactor)
+      .height(20 * this.uiFactor)
       .objectFit(ImageFit.Fill)
-      .position({ x: (99.5 + 36) * this.uiFactor, y: (26 + 36) * this.uiFactor })
+      .position({ x: 161.8 * this.uiFactor, y: 98.5 * this.uiFactor })
 
     ForEach(this.visibleLevelOffsets(), (offset: number, index: number) => {
       Stack() {
-        Image($rawfile(`${UI_ROOT}/ui/window/entrance/${this.usesBossLevelArt(index) ? 'level_normal_boss.png' : 'level.png'}`))
-          .width((this.usesBossLevelArt(index) ? 92 : 68) * this.uiFactor)
-          .height((this.usesBossLevelArt(index) ? 88 : 69) * this.uiFactor)
-          .opacity(this.isUnlocked(this.visibleLevel(index)) ? 1 : 0.48)
         if (this.visibleLevelNumber(index) === this.selectedLevel) {
           Image($rawfile(`${UI_ROOT}/ui/window/entrance/level_current.png`))
-            .width(104 * this.uiFactor)
-            .height(92 * this.uiFactor)
+            .width(100 * this.uiFactor)
+            .height(88 * this.uiFactor)
         }
+        Image($rawfile(`${UI_ROOT}/ui/window/entrance/${this.usesBossLevelArt(index) ? 'level_normal_boss.png' : 'level.png'}`))
+          .width((this.usesBossLevelArt(index) ? 85 : 65) * this.uiFactor)
+          .height((this.usesBossLevelArt(index) ? 84 : 66) * this.uiFactor)
+          .opacity(this.isUnlocked(this.visibleLevel(index)) ? 1 : 0.55)
         Text(`${this.visibleLevelNumber(index)}`)
-          .fontSize(28 * this.uiFactor)
+          .fontSize((this.visibleLevelNumber(index) === this.selectedLevel ? 46 : 40) * this.uiFactor)
           .fontWeight(FontWeight.Bold)
           .fontColor('#ffffff')
-          .offset({ x: 0, y: 4 * this.uiFactor })
+          .offset({ y: 1 * this.uiFactor })
           .textShadow({ radius: 3 * this.uiFactor, color: '#173048', offsetX: 0, offsetY: 2 * this.uiFactor })
       }
       .width(112 * this.uiFactor)
       .height(112 * this.uiFactor)
-      .position({ x: (375 + offset - 56) * this.uiFactor, y: 18 * this.uiFactor })
+      .position({ x: (380 + offset - 56) * this.uiFactor, y: 51.5 * this.uiFactor })
       .onClick(() => this.chooseVisibleLevel(index))
     }, (offset: number, index: number) => `level_${this.visibleLevelNumber(index)}_${offset}`)
+
+    if (this.nextLevelIsBoss()) {
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_fight_boss.png`))
+        .width(224 * this.uiFactor)
+        .height(80 * this.uiFactor)
+        .position({ x: 374 * this.uiFactor, y: 159 * this.uiFactor })
+        .onClick(() => this.startBossLevel())
+    }
   }
 
   @Builder
   private buildLeftMenu() {
+    // 原版 World rect (4.5,1123,136,130)，0.12.30 实测整体比旧 prefab 高约 16。
     Stack() {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_world.png`))
         .width(136 * this.uiFactor)
@@ -137,214 +147,279 @@ struct Index {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_world_radar.png`))
         .width(113 * this.uiFactor)
         .height(113 * this.uiFactor)
-        .offset({ x: -6 * this.uiFactor, y: 2 * this.uiFactor })
-      Text('世界')
-        .fontSize(26 * this.uiFactor)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#ffffff')
-        .offset({ x: -2 * this.uiFactor, y: -35 * this.uiFactor })
-        .textShadow({ radius: 3 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
+        .position({ x: 5.5 * this.uiFactor, y: 10.5 * this.uiFactor })
     }
     .width(136 * this.uiFactor)
     .height(130 * this.uiFactor)
-    .position({ x: 66 * this.uiFactor, y: 145 * this.uiFactor })
+    .position({ x: 9 * this.uiFactor, y: 64.5 * this.uiFactor })
     .onClick(() => router.pushUrl({ url: 'pages/WorldMap', params: { chapter: `${this.selectedChapter}` } }))
+
+    Stack() {
+      Text('世界')
+        .fontSize(40 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#ffffff')
+        .textShadow({ radius: 4 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
+    }
+    .width(64 * this.uiFactor)
+    .height(48.6 * this.uiFactor)
+    .position({ x: 43 * this.uiFactor, y: 140 * this.uiFactor })
+    .hitTestBehavior(HitTestMode.None)
+
+    // World/Arm：原版连接世界与科技的机械臂。
+    Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_tech_arm.png`))
+      .width(67 * this.uiFactor)
+      .height(124 * this.uiFactor)
+      .position({ x: 12.3 * this.uiFactor, y: 152.1 * this.uiFactor })
+      .hitTestBehavior(HitTestMode.None)
 
     Stack() {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_tech.png`))
         .width(99 * this.uiFactor)
         .height(99 * this.uiFactor)
       Stack() {
-        ForEach([this.currentHero().id], (heroId: string) => {
-          this.buildHeroAnimation(heroId, 78 * this.uiFactor, 3 * this.uiFactor, '#f4d17b');
-        }, (heroId: string) => heroId)
+        Text('科技')
+          .fontSize(38 * this.uiFactor)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#ffffff')
+          .textShadow({ radius: 4 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
       }
-        .offset({ y: -8 * this.uiFactor })
-      Text('英雄')
-        .fontSize(23 * this.uiFactor)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#ffffff')
-        .offset({ y: 31 * this.uiFactor })
-        .textShadow({ radius: 3 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
+      .width(64 * this.uiFactor)
+      .height(47.7 * this.uiFactor)
+      .position({ x: 10.9 * this.uiFactor, y: 47.6 * this.uiFactor })
     }
-    .width(112 * this.uiFactor)
-    .height(124 * this.uiFactor)
-    .position({ x: 205 * this.uiFactor, y: 152 * this.uiFactor })
-    .onClick(() => {
-      this.panel = 'hero';
-    })
+    .width(99 * this.uiFactor)
+    .height(99 * this.uiFactor)
+    .position({ x: 12.5 * this.uiFactor, y: 229.4 * this.uiFactor })
+    .onClick(() => this.showTip('科技树将在后续版本接入'))
   }
 
   @Builder
   private buildRightMenu() {
+    // 原版 Top/Right/Skill (580.5,1094,109,114)：未解锁时下方显示绿色「61关解锁」。
     Stack() {
       Image($rawfile(`${UI_ROOT}/ui/window/skill/skill_button_bg_new.png`))
         .width(109 * this.uiFactor)
         .height(114 * this.uiFactor)
-      Image($rawfile(`${UI_ROOT}/ui/icon/skill/skill_ligtning.png`))
-        .width(76 * this.uiFactor)
-        .height(100 * this.uiFactor)
-        .offset({ y: 2 * this.uiFactor })
-      Image($rawfile(`${UI_ROOT}/ui/window/skill/skill_energy_progress_bg.png`))
-        .width(89 * this.uiFactor)
-        .height(89 * this.uiFactor)
-        .offset({ y: 3 * this.uiFactor })
-      Text('100%')
-        .fontSize(21 * this.uiFactor)
+      Stack() {
+        Image($rawfile(heroPortrait(this.currentHero().id)))
+          .width(66 * this.uiFactor)
+          .height(66 * this.uiFactor)
+      }
+      .width(66 * this.uiFactor)
+      .height(66 * this.uiFactor)
+      .borderRadius(33 * this.uiFactor)
+      .clip(true)
+      .offset({ y: -3 * this.uiFactor })
+      Text('61关解锁')
+        .width(109 * this.uiFactor)
+        .height(40 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(26 * this.uiFactor)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#ffffff')
-        .offset({ y: -40 * this.uiFactor })
+        .fontColor('#6be22f')
         .textShadow({ radius: 3 * this.uiFactor, color: '#173048', offsetX: 0, offsetY: 2 * this.uiFactor })
+        .position({ x: 0, y: 119 * this.uiFactor })
     }
     .width(109 * this.uiFactor)
     .height(114 * this.uiFactor)
-    .position({ x: 567 * this.uiFactor, y: 144 * this.uiFactor })
+    .position({ x: 580.5 * this.uiFactor, y: 126 * this.uiFactor })
     .onClick(() => {
       this.panel = 'skill';
     })
 
-    Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_menu.png`))
-      .width(94 * this.uiFactor)
-      .height(88 * this.uiFactor)
-      .position({ x: 635 * this.uiFactor, y: 276 * this.uiFactor })
-      .onClick(() => {
-        this.panel = 'settings';
-      })
-    Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_daily.png`))
-      .width(94 * this.uiFactor)
-      .height(88 * this.uiFactor)
-      .position({ x: 635 * this.uiFactor, y: 374 * this.uiFactor })
-      .onClick(() => this.showTip('离线版保留本地每日进度'))
-    Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_signup.png`))
-      .width(94 * this.uiFactor)
-      .height(88 * this.uiFactor)
-      .position({ x: 635 * this.uiFactor, y: 472 * this.uiFactor })
-      .onClick(() => this.showTip('离线版已移除签到联网逻辑'))
+    Stack() {
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_more.png`))
+        .width(94 * this.uiFactor)
+        .height(89 * this.uiFactor)
+      Text('更多')
+        .width(94 * this.uiFactor)
+        .height(40 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(36 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#ffffff')
+        .textShadow({ radius: 4 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
+        .position({ x: 0, y: 88 * this.uiFactor })
+    }
+    .width(94 * this.uiFactor)
+    .height(89 * this.uiFactor)
+    .position({ x: 638 * this.uiFactor, y: 60 * this.uiFactor })
+    .onClick(() => {
+      this.panel = 'settings';
+    })
   }
 
   @Builder
   private buildBottomMenu() {
+    // 原版底部操作栏：以 1334 画布贴底（y+10），高屏时整体下移 bottomOffset。
     Image($rawfile(`${UI_ROOT}/ui/window/entrance/bottom_menu_bg.png`))
       .width(703 * this.uiFactor)
       .height(139 * this.uiFactor)
-      .position({ x: 23.5 * this.uiFactor, y: 1185 * this.uiFactor })
+      .position({ x: 25.5 * this.uiFactor, y: (1185 + this.bottomOffset()) * this.uiFactor })
 
     Stack() {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_upgrade_arm.png`))
         .width(28 * this.uiFactor)
         .height(75 * this.uiFactor)
-        .position({ x: 5 * this.uiFactor, y: 3 * this.uiFactor })
-      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_upgrade_1.png`))
+        .position({ x: 2.2 * this.uiFactor, y: 61 * this.uiFactor })
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_upgrade.png`))
         .width(126 * this.uiFactor)
         .height(136 * this.uiFactor)
+        .position({ x: 12 * this.uiFactor, y: 0 })
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_upgrade_title.png`))
         .width(155 * this.uiFactor)
         .height(62 * this.uiFactor)
-        .position({ x: 25 * this.uiFactor, y: -31 * this.uiFactor })
+        .position({ x: 12.5 * this.uiFactor, y: 93 * this.uiFactor })
       Text('炮塔')
-        .fontSize(25 * this.uiFactor)
+        .width(155 * this.uiFactor)
+        .height(62 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(30 * this.uiFactor)
         .fontWeight(FontWeight.Bold)
         .fontColor('#ffffff')
-        .position({ x: 102 * this.uiFactor, y: -21 * this.uiFactor })
+        .position({ x: 12.5 * this.uiFactor, y: 93 * this.uiFactor })
+        .textShadow({ radius: 3 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
     }
-    .width(150 * this.uiFactor)
-    .height(136 * this.uiFactor)
-    .position({ x: 0 * this.uiFactor, y: 1182 * this.uiFactor })
+    .width(168 * this.uiFactor)
+    .height(140 * this.uiFactor)
+    .position({ x: 0 * this.uiFactor, y: (1161.5 + this.bottomOffset()) * this.uiFactor })
     .onClick(() => {
       this.panel = 'upgrade';
     })
 
     Stack() {
+      Text('00:00:00')
+        .width(100 * this.uiFactor)
+        .height(26 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(24 * this.uiFactor)
+        .fontColor('#ffffff')
+        .position({ x: 5 * this.uiFactor, y: 0 })
+        .textShadow({ radius: 3 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_furry.png`))
         .width(154 * this.uiFactor)
         .height(101 * this.uiFactor)
+        .position({ x: 0, y: 25.8 * this.uiFactor })
       Text('攻击x2')
-        .fontSize(25 * this.uiFactor)
+        .width(100 * this.uiFactor)
+        .height(36 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(30 * this.uiFactor)
         .fontWeight(FontWeight.Bold)
         .fontColor('#ffffff')
-        .offset({ x: 8 * this.uiFactor, y: -6 * this.uiFactor })
-      Text('00:00:00')
-        .fontSize(18 * this.uiFactor)
-        .fontColor('#fff2a8')
-        .offset({ x: -22 * this.uiFactor, y: 58 * this.uiFactor })
+        .position({ x: 35 * this.uiFactor, y: 64.3 * this.uiFactor })
+        .textShadow({ radius: 3 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
     }
     .width(154 * this.uiFactor)
-    .height(101 * this.uiFactor)
-    .position({ x: 134 * this.uiFactor, y: 1203 * this.uiFactor })
+    .height(127 * this.uiFactor)
+    .position({ x: 134 * this.uiFactor, y: (1192.2 + this.bottomOffset()) * this.uiFactor })
     .onClick(() => this.showTip('离线版不含联网限时增益'))
 
     Stack() {
+      Text('00:00:00')
+        .width(100 * this.uiFactor)
+        .height(26 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(24 * this.uiFactor)
+        .fontColor('#ffffff')
+        .position({ x: 48.5 * this.uiFactor, y: 0 })
+        .textShadow({ radius: 3 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_turbo.png`))
         .width(153 * this.uiFactor)
         .height(101 * this.uiFactor)
+        .position({ x: 0, y: 25.5 * this.uiFactor })
       Text('收益x2')
-        .fontSize(25 * this.uiFactor)
+        .width(100 * this.uiFactor)
+        .height(36 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(30 * this.uiFactor)
         .fontWeight(FontWeight.Bold)
         .fontColor('#ffffff')
-        .offset({ x: -8 * this.uiFactor, y: -6 * this.uiFactor })
-      Text('00:00:00')
-        .fontSize(18 * this.uiFactor)
-        .fontColor('#fff2a8')
-        .offset({ x: 22 * this.uiFactor, y: 58 * this.uiFactor })
+        .position({ x: 18.5 * this.uiFactor, y: 64 * this.uiFactor })
+        .textShadow({ radius: 3 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
     }
     .width(153 * this.uiFactor)
-    .height(101 * this.uiFactor)
-    .position({ x: 463 * this.uiFactor, y: 1203 * this.uiFactor })
+    .height(126 * this.uiFactor)
+    .position({ x: 462.5 * this.uiFactor, y: (1192.5 + this.bottomOffset()) * this.uiFactor })
     .onClick(() => this.showTip('离线版不含联网限时增益'))
 
     Stack() {
-      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_construct.png`))
-        .width(248 * this.uiFactor)
-        .height(87 * this.uiFactor)
-      Image($rawfile(`${UI_ROOT}/ui/window/entrance/icon_coin.png`))
-        .width(45 * this.uiFactor)
-        .height(45 * this.uiFactor)
-        .position({ x: 54 * this.uiFactor, y: 34 * this.uiFactor })
-      Text(`${this.profile.coins}`)
-        .fontSize(29 * this.uiFactor)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#ffffff')
-        .position({ x: 150 * this.uiFactor, y: 47 * this.uiFactor })
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/coin_bg.png`))
         .width(244 * this.uiFactor)
         .height(59 * this.uiFactor)
-        .position({ x: 2 * this.uiFactor, y: 89 * this.uiFactor })
+        .position({ x: 2 * this.uiFactor, y: 0 })
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/icon_coin.png`))
         .width(45 * this.uiFactor)
         .height(45 * this.uiFactor)
-        .position({ x: 53 * this.uiFactor, y: 96 * this.uiFactor })
+        .position({ x: 31.5 * this.uiFactor, y: 4 * this.uiFactor })
       Text(`${this.profile.coins}`)
-        .fontSize(24 * this.uiFactor)
+        .width(115 * this.uiFactor)
+        .height(30 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(28 * this.uiFactor)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#fff1b0')
-        .position({ x: 145 * this.uiFactor, y: 104 * this.uiFactor })
+        .fontColor('#fff6cf')
+        .position({ x: 66.5 * this.uiFactor, y: 8.5 * this.uiFactor })
+        .textShadow({ radius: 3 * this.uiFactor, color: '#3a2a12', offsetX: 0, offsetY: 2 * this.uiFactor })
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_construct.png`))
+        .width(248 * this.uiFactor)
+        .height(87 * this.uiFactor)
+        .position({ x: 0, y: 64 * this.uiFactor })
+      Text('LV.1')
+        .width(120 * this.uiFactor)
+        .height(40 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(34 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#ffffff')
+        .position({ x: 64 * this.uiFactor, y: 66.5 * this.uiFactor })
+        .textShadow({ radius: 3 * this.uiFactor, color: '#7a4a12', offsetX: 0, offsetY: 2 * this.uiFactor })
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/icon_coin.png`))
+        .width(45 * this.uiFactor)
+        .height(45 * this.uiFactor)
+        .position({ x: 76.5 * this.uiFactor, y: 100.6 * this.uiFactor })
+      Text('5')
+        .width(65 * this.uiFactor)
+        .height(50 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(40 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#ffffff')
+        .position({ x: 111.1 * this.uiFactor, y: 95.2 * this.uiFactor })
+        .textShadow({ radius: 3 * this.uiFactor, color: '#7a4a12', offsetX: 0, offsetY: 2 * this.uiFactor })
     }
     .width(248 * this.uiFactor)
-    .height(148 * this.uiFactor)
-    .position({ x: 251 * this.uiFactor, y: 1177 * this.uiFactor })
+    .height(151 * this.uiFactor)
+    .position({ x: 251 * this.uiFactor, y: (1147 + this.bottomOffset()) * this.uiFactor })
     .onClick(() => this.startSelectedLevel())
 
     Stack() {
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop_arm.png`))
         .width(28 * this.uiFactor)
         .height(76 * this.uiFactor)
-        .position({ x: 122 * this.uiFactor, y: 1 * this.uiFactor })
-      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop_1.png`))
-        .width(131 * this.uiFactor)
-        .height(137 * this.uiFactor)
+        .position({ x: 137.3 * this.uiFactor, y: 65.5 * this.uiFactor })
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop.png`))
+        .width(132 * this.uiFactor)
+        .height(146 * this.uiFactor)
+        .position({ x: 26.5 * this.uiFactor, y: 0 })
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_shop_title.png`))
         .width(155 * this.uiFactor)
         .height(62 * this.uiFactor)
-        .position({ x: -9 * this.uiFactor, y: -31 * this.uiFactor })
+        .position({ x: 0, y: 98 * this.uiFactor })
       Text('商店')
-        .fontSize(25 * this.uiFactor)
+        .width(155 * this.uiFactor)
+        .height(62 * this.uiFactor)
+        .textAlign(TextAlign.Center)
+        .fontSize(30 * this.uiFactor)
         .fontWeight(FontWeight.Bold)
         .fontColor('#ffffff')
-        .position({ x: 66 * this.uiFactor, y: -21 * this.uiFactor })
+        .position({ x: 0, y: 98 * this.uiFactor })
+        .textShadow({ radius: 3 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 2 * this.uiFactor })
     }
-    .width(150 * this.uiFactor)
-    .height(137 * this.uiFactor)
-    .position({ x: 600 * this.uiFactor, y: 1182 * this.uiFactor })
+    .width(168 * this.uiFactor)
+    .height(160 * this.uiFactor)
+    .position({ x: 582.5 * this.uiFactor, y: (1156.5 + this.bottomOffset()) * this.uiFactor })
     .onClick(() => {
       this.panel = 'shop';
     })
@@ -558,10 +633,10 @@ struct Index {
       .borderRadius(28 * this.uiFactor)
       .border({ width: 5 * this.uiFactor, color: '#d7a94f' })
       .shadow({ radius: 24 * this.uiFactor, color: '#99000000', offsetY: 8 * this.uiFactor })
-      .position({ x: 50 * this.uiFactor, y: 237 * this.uiFactor })
+      .position({ x: 50 * this.uiFactor, y: (this.designHeight - 860) / 2 * this.uiFactor })
     }
     .width(750 * this.uiFactor)
-    .height(1334 * this.uiFactor)
+    .height(this.designHeight * this.uiFactor)
     .position({ x: 0, y: 0 })
   }
 
@@ -601,6 +676,29 @@ struct Index {
     router.pushUrl({ url: 'pages/Battle', params: { levelId: `level${this.selectedLevel}` } });
   }
 
+  /** 原版 Next/FightBoss 只在下一关是 Boss 时出现。 */
+  private nextLevelIsBoss(): boolean {
+    const next = this.selectedLevel + 1;
+    const chapter = this.currentChapter();
+    if (next > chapter.endLevel) {
+      return false;
+    }
+    const definition = levels.find((level: LevelDefinition) => this.levelNumber(level) === next);
+    return definition !== undefined && (definition.bossLevel || next === chapter.endLevel);
+  }
+
+  private startBossLevel(): void {
+    const next = this.selectedLevel + 1;
+    const definition = levels.find((level: LevelDefinition) => this.levelNumber(level) === next);
+    if (!definition || !this.isUnlocked(definition)) {
+      this.showTip('先完成前置关卡解锁 Boss');
+      return;
+    }
+    this.profile.entranceGuideCompleted = true;
+    this.saveProfile();
+    router.pushUrl({ url: 'pages/Battle', params: { levelId: definition.id } });
+  }
+
   private saveProfile(): void {
     if (this.store) {
       this.store.save(this.profile).catch((error: BusinessError) => {
@@ -614,14 +712,14 @@ struct Index {
   }
 
   /**
-   * 原版顶部关卡链只显示当前关前后两关：低关卡时从第 1 关开始（3~4 个点），
-   * 之后固定 5 个点整体向右滑动。当前关在链中的槽位随之前移，不是永远居中。
+   * 原版关卡链槽位固定：当前关永远落在中槽 x=380，前后各两个节点，
+   * 低关卡从第 1 关开始（链整体左端留空），高关卡到章节末关封顶。
    */
   private visibleLevelOffsets(): number[] {
     const count = this.visibleLevelCount();
     const result: number[] = [];
     for (let index = 0; index < count; index++) {
-      result.push((index - (count - 1) / 2) * 96);
+      result.push((this.visibleLevelNumber(index) - this.selectedLevel) * 100);
     }
     return result;
   }
@@ -632,19 +730,9 @@ struct Index {
     return last - this.firstVisibleLevel() + 1;
   }
 
-  private currentLevelOffset(): number {
-    const offsets = this.visibleLevelOffsets();
-    const index = this.selectedLevel - this.firstVisibleLevel();
-    if (offsets.length === 0) {
-      return 0;
-    }
-    return offsets[Math.max(0, Math.min(index, offsets.length - 1))];
-  }
-
   private levelProgressWidth(): number {
-    // 底板凹槽左端（x=99.5+36）到当前关圆点中心。
-    const start = 99.5 + 36;
-    return Math.max(0, 375 + this.currentLevelOffset() - start);
+    // 凹槽里的黄色进度：从 x=161.8 填到当前关节点左侧（原版 BgPass 宽 210）。
+    return Math.max(0, 380 - 8 - 161.8);
   }
 
   private firstVisibleLevel(): number {
@@ -689,9 +777,18 @@ struct Index {
   }
 
   private updateLayout(): void {
+    // 原版按宽度定标（750 宽等比），高屏时画布向下扩展，顶栏贴顶、底栏贴底。
     const info = display.getDefaultDisplaySync();
-    this.uiFactor = uiScale(info.width, info.height, info.densityPixels);
-    this.left = (info.width / info.densityPixels - UI_WIDTH * this.uiFactor) / 2;
-    this.top = (info.height / info.densityPixels - UI_HEIGHT * this.uiFactor) / 2;
+    const vpWidth = info.width / info.densityPixels;
+    const vpHeight = info.height / info.densityPixels;
+    this.uiFactor = Math.max(0.1, vpWidth / UI_WIDTH);
+    this.designHeight = Math.max(UI_HEIGHT, vpHeight / this.uiFactor);
+    this.left = 0;
+    this.top = 0;
+  }
+
+  /** 底部元素相对 1334 基准画布向下偏移量（贴底）。 */
+  private bottomOffset(): number {
+    return this.designHeight - UI_HEIGHT;
   }
 }
