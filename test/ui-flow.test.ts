@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { heroDefinitions, skills, towerDefinitions } from '../entry/src/main/ets/game/content';
-import { UI_ROOT, WORLD_CHAPTER_ART, WORLD_NODES, formatCoins, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait, uiScale, worldNodeRect } from '../entry/src/main/ets/ui/uiLayout';
+import { UI_ROOT, WORLD_ISLANDS, WORLD_NODES, formatCoins, heroAnimation, heroAnimationDisplaySize, heroAnimationFrames, heroPortrait, uiScale, worldNodeCenter } from '../entry/src/main/ets/ui/uiLayout';
 
 const RAW = 'entry/src/main/resources/rawfile';
 
@@ -49,11 +49,21 @@ test('uses recovered world map node geometry and chapter artwork', () => {
   assert.equal(WORLD_NODES.length, 16);
   assert.deepEqual(WORLD_NODES[0], { x: -62.8, y: -396 });
   assert.deepEqual(WORLD_NODES[15], { x: 213.2, y: 447.1 });
-  assert.equal(WORLD_CHAPTER_ART.length, 5);
-  for (const art of WORLD_CHAPTER_ART) {
-    assert.ok(existsSync(`${RAW}/${UI_ROOT}/ui/window/worldmap/${art}`));
+  assert.equal(WORLD_ISLANDS.length, 5);
+  for (const island of WORLD_ISLANDS) {
+    assert.ok(existsSync(`${RAW}/${UI_ROOT}/ui/window/worldmap/${island.art}`), island.art);
   }
-  assert.deepEqual(worldNodeRect(0), { x: -104.8, y: -438, width: 84, height: 84 });
+  // Levels 容器偏移 (-33,-49) 叠加到节点坐标。
+  const first = worldNodeCenter(0);
+  assert.ok(Math.abs(first.x + 95.8) < 1e-6, 'node x must add the Levels origin');
+  assert.ok(Math.abs(first.y + 445) < 1e-6, 'node y must add the Levels origin');
+  // 世界地图与结算同规则：居中内容随动态画布整体下移 (designHeight-1334)/2。
+  const map = readFileSync('entry/src/main/ets/pages/WorldMap.ets', 'utf8');
+  assert.match(map, /@State private designHeight: number/);
+  assert.match(map, /designHeight \/ 2 - py - height \/ 2/);
+  assert.match(map, /level_current[.]png/);
+  assert.match(map, /level_arrow[.]png/);
+  assert.match(map, /level_passed[.]png/);
 });
 
 test('keeps all original entrance portraits available with the correct hero mapping', () => {

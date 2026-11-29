@@ -54,21 +54,29 @@ const HERO_ANIMATIONS: Record<string, HeroAnimationDefinition> = {
   '8006': { frameCount: 40, duration: 2667, width: 164, height: 192 },
 };
 
-export const WORLD_CHAPTERS: UiRect[] = [
-  { x: 99, y: -363.6, width: 656, height: 493 },
-  { x: -188, y: -208, width: 489.8, height: 390 },
-  { x: 40.035, y: -10, width: 585.5, height: 396.1 },
-  { x: 153.15, y: 339.9, width: 377.7, height: 364.2 },
-  { x: -96.165, y: 207, width: 559.1, height: 362.2 },
+/**
+ * 世界地图浮岛。坐标取自 `worldmap` prefab：`x/y` 是相对 750×1334 画布中心的
+ * 中心点（Unity 向上为正），`width/height` 是设计尺寸。
+ * 顺序即绘制顺序（先画的在下层），chapter1 最后绘制、压在其它岛上面。
+ */
+export interface WorldIsland {
+  art: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export const WORLD_ISLANDS: WorldIsland[] = [
+  { art: 'chapter4_1.png', x: 153.15, y: 339.9, width: 377.7, height: 364.2 },
+  { art: 'chapter5.png', x: -96.165, y: 207, width: 559.1, height: 362.2 },
+  { art: 'chapter3.png', x: 40.035, y: -10, width: 585.5, height: 396.1 },
+  { art: 'chapter2.png', x: -188, y: -208, width: 489.8, height: 390 },
+  { art: 'chapter1.png', x: 99, y: -363.6, width: 656, height: 493 },
 ];
 
-export const WORLD_CHAPTER_ART = [
-  'chapter1.png',
-  'chapter2.png',
-  'chapter3.png',
-  'chapter4_1.png',
-  'chapter5.png',
-];
+/** `worldmap/Levels` 容器中心（相对 750×1334 画布中心，Unity 向上为正）。 */
+export const WORLD_LEVELS_ORIGIN: UiPoint = { x: -33, y: -49 };
 
 export const WORLD_NODES: UiPoint[] = [
   { x: -62.8, y: -396.0 },
@@ -142,9 +150,10 @@ export function heroPortrait(heroId: string): string {
   return `${UI_ROOT}/ui/icon/record/active/${Math.max(1, value)}.png`;
 }
 
-export function worldNodeRect(index: number): UiRect {
+/** 第 index 个章节节点在画布上的中心点（相对 750×1334 画布中心，Unity 向上为正）。 */
+export function worldNodeCenter(index: number): UiPoint {
   const point = WORLD_NODES[Math.max(0, Math.min(WORLD_NODES.length - 1, index))];
-  return { x: point.x - 42, y: point.y - 42, width: 84, height: 84 };
+  return { x: WORLD_LEVELS_ORIGIN.x + point.x, y: WORLD_LEVELS_ORIGIN.y + point.y };
 }
 
 /**

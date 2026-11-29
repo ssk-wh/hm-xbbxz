@@ -3,7 +3,35 @@ import { display, router } from '@kit.ArkUI';
 import { ChapterSummary, chapters } from '../game/content';
 import { PlayerProfile } from '../game/profile';
 import { ProfileStore } from '../game/storage';
-import { UI_HEIGHT, UI_ROOT, UI_WIDTH, WORLD_CHAPTERS, WORLD_CHAPTER_ART, WORLD_NODES, UiPoint, UiRect, uiScale, worldNodeRect } from '../ui/uiLayout';
+import {
+  UI_HEIGHT,
+  UI_ROOT,
+  UI_WIDTH,
+  UiPoint,
+  UiRect,
+  WORLD_ISLANDS,
+  WorldIsland,
+  worldNodeCenter,
+} from '../ui/uiLayout';
+
+/** 顶栏返回圆钮（0.12.30 实测：design 15,47,98×107）。 */
+const BACK_BUTTON: UiRect = { x: 15, y: 47, width: 98, height: 107 };
+/** 顶栏蓝色「世界」绶带（实测尾巴 156~594，高 114，贴顶）。 */
+const TITLE_BANNER: UiRect = { x: 156, y: 58, width: 438, height: 114 };
+/** 「世界」文字中心（贴顶，不随画布高度变化）。 */
+const TITLE_TEXT: UiPoint = { x: 375, y: 115 };
+/** 当前关箭头：原生 94×114，位于节点中心上方 110。 */
+const ARROW_WIDTH = 94;
+const ARROW_HEIGHT = 114;
+const ARROW_OFFSET_Y = 110;
+/** 节点盾徽原生尺寸。 */
+const CURRENT_NODE_WIDTH = 92;
+const CURRENT_NODE_HEIGHT = 94;
+const PASSED_NODE_WIDTH = 51;
+const PASSED_NODE_HEIGHT = 48;
+
+/** 章节在世界地图上的三种状态，对应原版 STATUS_CURRENT / PASSED / LOCKED。 */
+type ChapterStatus = 'current' | 'passed' | 'locked';
 
 @Entry
 @Component
@@ -11,21 +39,24 @@ struct WorldMap {
   @State private profile: PlayerProfile = new PlayerProfile();
   @State private selectedChapter: number = 1;
   @State private uiFactor: number = 1;
+  @State private designHeight: number = UI_HEIGHT;
   @State private left: number = 0;
   @State private top: number = 0;
-  @State private tip: string = '';
   private store: ProfileStore | undefined;
 
   aboutToAppear(): void {
     this.store = new ProfileStore(getContext(this) as common.Context);
     this.profile = this.store.load();
     const params = router.getParams() as Record<string, string>;
-    const chapter = params ? Number(params['chapter']) : 1;
-    this.selectedChapter = chapter >= 1 && chapter <= chapters.length ? chapter : 1;
+    const requested = params ? Number(params['chapter']) : 0;
+    this.selectedChapter = requested >= 1 && requested <= chapters.length ? requested : this.currentChapterId();
     const info = display.getDefaultDisplaySync();
-    this.uiFactor = uiScale(info.width, info.height, info.densityPixels);
-    this.left = (info.width / info.densityPixels - UI_WIDTH * this.uiFactor) / 2;
-    this.top = (info.height / info.densityPixels - UI_HEIGHT * this.uiFactor) / 2;
+    const vpWidth = info.width / info.densityPixels;
+    const vpHeight = info.height / info.densityPixels;
+    this.uiFactor = vpWidth / UI_WIDTH;
+    this.designHeight = vpHeight / this.uiFactor;
+    this.left = 0;
+    this.top = 0;
   }
 
   build() {
@@ -36,162 +67,116 @@ struct WorldMap {
         .objectFit(ImageFit.Cover)
 
       Stack() {
-        ForEach(WORLD_CHAPTERS, (rect: UiRect, index: number) => {
-          Image($rawfile(`${UI_ROOT}/ui/window/worldmap/${WORLD_CHAPTER_ART[index]}`))
-            .width(rect.width * this.uiFactor)
-            .height(rect.height * this.uiFactor)
-            .position(this.rectPosition(rect))
-        }, (_rect: UiRect, index: number) => `island_${index}`)
+        // 浮岛：顺序即层级，chapter1 最后绘制压在最上面。
+        ForEach(WORLD_ISLANDS, (island: WorldIsland) => {
+          Image($rawfile(`${UI_ROOT}/ui/window/worldmap/${island.art}`))
+            .width(island.width * this.uiFactor)
+            .height(island.height * this.uiFactor)
+            .position(this.centeredPosition(island.x, island.y, island.width, island.height))
+        }, (island: WorldIsland) => island.art)
 
-        Image($rawfile(`${UI_ROOT}/ui/window/worldmap/road.png`))
-          .width(543 * this.uiFactor)
-          .height(828 * this.uiFactor)
-          .position({ x: -266.5 * this.uiFactor, y: -259.05 * this.uiFactor })
+        // 16 个章节节点：未解锁位置由浮岛自带的石台表示，与 0.12.30 一致。
+        // 原版 0.12.30 不显示 road.png 虚线路径，也不在静态帧里出现飞机装饰。
+        ForEach(chapters, (chapter: ChapterSummary, index: number) => {
+          this.buildChapterNode(chapter, index);
+        }, (chapter: ChapterSummary) => `chapter_${chapter.id}`)
 
-        Image($rawfile(`${UI_ROOT}/ui/window/worldmap/plane1.png`))
-          .width(205 * this.uiFactor)
-          .height(232 * this.uiFactor)
-          .position({ x: 22.5 * this.uiFactor, y: 147 * this.uiFactor })
-        Image($rawfile(`${UI_ROOT}/ui/window/worldmap/plane2.png`))
-          .width(154 * this.uiFactor)
-          .height(210 * this.uiFactor)
-          .position({ x: 524 * this.uiFactor, y: 796 * this.uiFactor })
-
-        ForEach(WORLD_NODES, (_point: UiPoint, index: number) => {
-          this.buildChapterNode(index);
-        }, (_point: UiPoint, index: number) => `chapter_${index + 1}`)
-
-        if (this.selectedChapter >= 1 && this.selectedChapter <= WORLD_NODES.length) {
-          Image($rawfile(`${UI_ROOT}/ui/window/worldmap/level_arrow.png`))
-            .width(104 * this.uiFactor)
-            .height(96 * this.uiFactor)
-            .position({
-              x: (WORLD_NODES[this.selectedChapter - 1].x - 52) * this.uiFactor,
-              y: (WORLD_NODES[this.selectedChapter - 1].y + 56) * this.uiFactor,
-            })
-        }
-
+        // 顶栏贴顶，不随动态画布下移。
         Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_back.png`))
-          .width(104 * this.uiFactor)
-          .height(104 * this.uiFactor)
-          .position({ x: 20 * this.uiFactor, y: 14 * this.uiFactor })
+          .width(BACK_BUTTON.width * this.uiFactor)
+          .height(BACK_BUTTON.height * this.uiFactor)
+          .position({ x: BACK_BUTTON.x * this.uiFactor, y: BACK_BUTTON.y * this.uiFactor })
           .onClick(() => router.back())
 
         Image($rawfile(`${UI_ROOT}/ui/window/shop/titleicon.png`))
-          .width(435 * this.uiFactor)
-          .height(114 * this.uiFactor)
-          .position({ x: 157.5 * this.uiFactor, y: 5 * this.uiFactor })
+          .width(TITLE_BANNER.width * this.uiFactor)
+          .height(TITLE_BANNER.height * this.uiFactor)
+          .position({ x: TITLE_BANNER.x * this.uiFactor, y: TITLE_BANNER.y * this.uiFactor })
 
-        Text(this.currentChapter().name)
-          .fontSize(31 * this.uiFactor)
+        Text('世界')
+          .fontSize(48 * this.uiFactor)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#fff2b8')
-          .position({ x: 375 * this.uiFactor, y: 43 * this.uiFactor })
-          .translate({ x: '-50%' })
-          .textShadow({ radius: 4 * this.uiFactor, color: '#27415b', offsetX: 0, offsetY: 2 * this.uiFactor })
-
-        Text(this.tip || '点击已解锁的章节开始冒险')
-          .fontSize(24 * this.uiFactor)
-          .fontColor('#d8f2ff')
-          .position({ x: 375 * this.uiFactor, y: 1265 * this.uiFactor })
-          .translate({ x: '-50%' })
-          .textShadow({ radius: 4 * this.uiFactor, color: '#183d63', offsetX: 0, offsetY: 2 * this.uiFactor })
+          .fontColor('#ffffff')
+          .position({ x: TITLE_TEXT.x * this.uiFactor, y: TITLE_TEXT.y * this.uiFactor })
+          .translate({ x: '-50%', y: '-50%' })
+          .textShadow({ radius: 3 * this.uiFactor, color: '#1b4f8a', offsetX: 0, offsetY: 2 * this.uiFactor })
       }
       .width(UI_WIDTH * this.uiFactor)
-      .height(UI_HEIGHT * this.uiFactor)
+      .height(this.designHeight * this.uiFactor)
       .position({ x: this.left, y: this.top })
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#173f70')
+    .backgroundColor('#1a63a8')
   }
 
   @Builder
-  private buildChapterNode(index: number) {
-    Stack() {
-      Image($rawfile(`${UI_ROOT}/ui/window/worldmap/level_unlocked.png`))
-        .width(78 * this.uiFactor)
-        .height(62 * this.uiFactor)
-        .opacity(this.nodeUnlocked(index) ? 1 : 0.45)
+  private buildChapterNode(chapter: ChapterSummary, index: number) {
+    if (this.chapterStatus(chapter) === 'current') {
+      Image($rawfile(`${UI_ROOT}/ui/window/worldmap/level_current.png`))
+        .width(CURRENT_NODE_WIDTH * this.uiFactor)
+        .height(CURRENT_NODE_HEIGHT * this.uiFactor)
+        .position(this.nodePosition(index, CURRENT_NODE_WIDTH, CURRENT_NODE_HEIGHT))
+        .onClick(() => this.enterChapter(chapter))
+      Image($rawfile(`${UI_ROOT}/ui/window/worldmap/level_arrow.png`))
+        .width(ARROW_WIDTH * this.uiFactor)
+        .height(ARROW_HEIGHT * this.uiFactor)
+        .position(this.arrowPosition(index))
+        .hitTestBehavior(HitTestMode.None)
+    } else if (this.chapterStatus(chapter) === 'passed') {
+      Image($rawfile(`${UI_ROOT}/ui/window/worldmap/level_passed.png`))
+        .width(PASSED_NODE_WIDTH * this.uiFactor)
+        .height(PASSED_NODE_HEIGHT * this.uiFactor)
+        .position(this.nodePosition(index, PASSED_NODE_WIDTH, PASSED_NODE_HEIGHT))
+        .hitTestBehavior(HitTestMode.None)
+    }
+  }
 
-      Image($rawfile(`${UI_ROOT}/ui/window/worldmap/${this.nodeArtwork(index)}`))
-        .width((this.nodeSelected(index) || this.nodePassed(index) ? 78 : 68) * this.uiFactor)
-        .height((this.nodeSelected(index) || this.nodePassed(index) ? 67 : 54) * this.uiFactor)
-        .offset({ x: 0, y: this.nodeSelected(index) ? -8 * this.uiFactor : 0 })
+  private chapterStatus(chapter: ChapterSummary): ChapterStatus {
+    if (this.profile.unlockedLevel > chapter.endLevel) {
+      return 'passed';
+    }
+    if (this.profile.unlockedLevel >= chapter.startLevel) {
+      return 'current';
+    }
+    return 'locked';
+  }
 
-      Text(`${this.nodeChapter(index).id}`)
-        .fontSize(25 * this.uiFactor)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.nodeUnlocked(index) ? '#ffffff' : '#d9e3e8')
-        .offset({ x: 0, y: this.nodeSelected(index) ? -5 * this.uiFactor : 3 * this.uiFactor })
-        .textShadow({ radius: 3 * this.uiFactor, color: '#24445b', offsetX: 0, offsetY: 1 * this.uiFactor })
-
-      if (this.nodePassed(index)) {
-        Image($rawfile(`${UI_ROOT}/ui/window/worldmap/pass_icon.png`))
-          .width(69 * this.uiFactor)
-          .height(42 * this.uiFactor)
-          .position({ x: 54 * this.uiFactor, y: 9 * this.uiFactor })
+  private currentChapterId(): number {
+    for (const chapter of chapters) {
+      if (this.chapterStatus(chapter) === 'current') {
+        return chapter.id;
       }
     }
-    .width(this.nodeRect(index).width * this.uiFactor)
-    .height(this.nodeRect(index).height * this.uiFactor)
-    .position(this.rectPosition(this.nodeRect(index)))
-    .onClick(() => this.chooseNode(index))
+    return chapters.length > 0 ? chapters[chapters.length - 1].id : 1;
   }
 
-  private nodeRect(index: number): UiRect {
-    return worldNodeRect(index);
+  /** 把「相对画布中心、Unity 向上」的中心矩形换算成 ArkUI 左上角坐标。 */
+  private centeredPosition(px: number, py: number, width: number, height: number): UiPoint {
+    return {
+      x: (UI_WIDTH / 2 + px - width / 2) * this.uiFactor,
+      y: (this.designHeight / 2 - py - height / 2) * this.uiFactor,
+    };
   }
 
-  private nodeChapter(index: number): ChapterSummary {
-    return chapters[index];
+  private nodePosition(index: number, width: number, height: number): UiPoint {
+    const center = worldNodeCenter(index);
+    return this.centeredPosition(center.x, center.y, width, height);
   }
 
-  private nodeUnlocked(index: number): boolean {
-    return this.nodeChapter(index).startLevel <= this.profile.unlockedLevel;
+  private arrowPosition(index: number): UiPoint {
+    const center = worldNodeCenter(index);
+    return this.centeredPosition(
+      center.x,
+      center.y + ARROW_OFFSET_Y,
+      ARROW_WIDTH,
+      ARROW_HEIGHT,
+    );
   }
 
-  private nodePassed(index: number): boolean {
-    return this.profile.completedLevels.includes(`level${this.nodeChapter(index).endLevel}`);
-  }
-
-  private nodeSelected(index: number): boolean {
-    return this.nodeChapter(index).id === this.selectedChapter;
-  }
-
-  private nodeArtwork(index: number): string {
-    if (this.nodeSelected(index)) {
-      return 'level_current.png';
-    }
-    if (this.nodePassed(index)) {
-      return 'level_passed.png';
-    }
-    return this.nodeUnlocked(index) ? 'level_unlocked.png' : 'level_locked.png';
-  }
-
-  private chooseNode(index: number): void {
-    this.chooseChapter(this.nodeChapter(index), this.nodeUnlocked(index));
-  }
-
-  private chooseChapter(chapter: ChapterSummary, unlocked: boolean): void {
-    if (!unlocked) {
-      this.tip = `完成第 ${chapter.startLevel - 1} 关后解锁`;
-      return;
-    }
+  private enterChapter(chapter: ChapterSummary): void {
     this.selectedChapter = chapter.id;
-    this.tip = '';
     AppStorage.set('worldChapter', chapter.id);
     router.back();
-  }
-
-  private currentChapter(): ChapterSummary {
-    return chapters.find((chapter: ChapterSummary) => chapter.id === this.selectedChapter) ?? chapters[0];
-  }
-
-  private rectPosition(rect: UiRect): UiPoint {
-    return {
-      x: (UI_WIDTH / 2 + rect.x - rect.width / 2) * this.uiFactor,
-      y: (UI_HEIGHT / 2 + rect.y - rect.height / 2) * this.uiFactor,
-    };
   }
 }
