@@ -271,15 +271,16 @@ export const RESULT_PASS_FRAMES: ResultLayout = RESULT_LAYOUT_PASS;
 export const RESULT_FAIL_FRAMES: ResultLayout = RESULT_LAYOUT_FAIL;
 
 /** 炮塔槽栏配色：有塔的槽是亮绿菱形，空格子是深绿菱形（取自原版实拍取色）。 */
-const TRAY_PAD_FILL: string = '#3f8f3f';
-const TRAY_PAD_STROKE: string = '#2f6a2f';
-const TRAY_PAD_INNER_FILL: string = '#57a44b';
-const TRAY_PAD_EMPTY_FILL: string = '#1d4a2a';
-const TRAY_PAD_EMPTY_STROKE: string = '#14351f';
-const TRAY_PAD_EMPTY_INNER_FILL: string = '#16381f';
+const TRAY_PAD_FILL: string = '#35a95a';
+const TRAY_PAD_STROKE: string = '#2a8f4a';
+const TRAY_PAD_INNER_FILL: string = '#45b96a';
+const TRAY_PAD_EMPTY_FILL: string = '#134420';
+const TRAY_PAD_EMPTY_STROKE: string = '#0e3517';
+const TRAY_PAD_EMPTY_INNER_FILL: string = '#15492a';
 /** 槽位里塔模型的绘制尺寸与上移量（设计单位）：原版塔高约 89，脚底压在格子中心。 */
 const TRAY_TOWER_SIZE: number = 96;
-const TRAY_TOWER_LIFT: number = 21;
+/** 塔位贴图里模型脚底所在的高度比例（与 renderer 的 ENEMY_FOOT_RATIO 同源测法）。 */
+const TRAY_TOWER_FOOT_RATIO: number = 0.72;
 
 /** 炮塔图鉴分组，对应原版 upgrade 界面的四个彩色横幅。 */
 interface TowerBookGroup {
@@ -1034,18 +1035,25 @@ export struct BattleView {
         .fill(entry.towerId.length > 0 ? TRAY_PAD_INNER_FILL : TRAY_PAD_EMPTY_INNER_FILL)
         .strokeWidth(0)
       if (entry.towerId.length > 0) {
+        // 用绝对 position 摆放：塔模型的脚底（贴图内容底边在 0.72 高度）落在菱形中心，
+        // 等级数字压在菱形下半部。`offset` 受 Stack 对齐语义影响会浮动，实测会悬空。
         Image($rawfile(entry.asset))
           .width(TRAY_TOWER_SIZE * this.uiFactor)
           .height(TRAY_TOWER_SIZE * this.uiFactor)
           .objectFit(ImageFit.Contain)
-          .offset({ y: -TRAY_TOWER_LIFT * this.uiFactor })
+          .position({
+            x: (TRAY_PAD_WIDTH - TRAY_TOWER_SIZE) / 2 * this.uiFactor,
+            y: (TRAY_PAD_HEIGHT / 2 - TRAY_TOWER_FOOT_RATIO * TRAY_TOWER_SIZE) * this.uiFactor,
+          })
         if (entry.level > 0) {
           Text(`${entry.level}`)
             .fontSize(26 * this.uiFactor)
             .fontWeight(FontWeight.Bold)
             .fontColor('#ffffff')
+            .textAlign(TextAlign.Center)
+            .width(TRAY_PAD_WIDTH * this.uiFactor)
             .textShadow({ radius: 3 * this.uiFactor, color: '#0d2a12', offsetX: 0, offsetY: 2 * this.uiFactor })
-            .offset({ y: 30 * this.uiFactor })
+            .position({ x: 0, y: TRAY_PAD_HEIGHT * 0.42 * this.uiFactor })
         }
       }
     }
