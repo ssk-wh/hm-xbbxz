@@ -19,6 +19,15 @@ import { ProfileStore } from './storage';
 import { PlayerProfile } from './profile';
 import { levels, chapters } from './content';
 import { BattleRenderer } from './renderer';
+import {
+  BOSS_WARNING_DURATION,
+  clamp01,
+  easeOutCubic,
+  ENEMY_HINT_HIDDEN_X,
+  ENEMY_HINT_TOTAL_SECONDS,
+  sampleBossWarning,
+  sampleEnemyHint,
+} from './battleTimelines';
 import { UI_HEIGHT, UI_ROOT, UI_WIDTH, uiScale } from '../ui/uiLayout';
 
 const SOUND_FILES: Map<string, string> = new Map([
@@ -208,15 +217,6 @@ const RESULT_ANIM_START: ResultAnimation = {
 /** 原版失败后停顿 2s 再重开本关。 */
 const RESULT_RESTART_DELAY_MS = 2000;
 
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
-}
-
-function easeOutCubic(value: number): number {
-  const inverted = 1 - value;
-  return 1 - inverted * inverted * inverted;
-}
-
 /**
  * 按秒采样结算动画，返回各节点的实时缩放 / 透明度 / 位移。
  * 纯函数，`test/` 可直接对关键帧做回归。
@@ -247,6 +247,19 @@ export const RESULT_FAIL_TIMELINE: ResultTimeline = RESULT_TIMELINE_FAIL;
 export const RESULT_PASS_FRAMES: ResultLayout = RESULT_LAYOUT_PASS;
 export const RESULT_FAIL_FRAMES: ResultLayout = RESULT_LAYOUT_FAIL;
 
+/** 炮塔图鉴分组，对应原版 upgrade 界面的四个彩色横幅。 */
+interface TowerBookGroup {
+  series: number;
+  name: string;
+  color: string;
+}
+const TOWER_BOOK_GROUPS: TowerBookGroup[] = [
+  { series: 1, name: '机枪炮塔', color: '#e08a24' },
+  { series: 2, name: '导弹炮塔', color: '#d8534b' },
+  { series: 3, name: '剧毒炮塔', color: '#4a9e45' },
+  { series: 4, name: '冰冻炮塔', color: '#3d8fce' },
+];
+
 @Component
 export struct BattleView {
   @Prop level: LevelDefinition;
@@ -271,6 +284,9 @@ export struct BattleView {
   @State resultHandled: boolean = false;
   @State resultAnim: ResultAnimation = RESULT_ANIM_START;
   @State showBuildTray: boolean = true;
+  @State showTowerBook: boolean = false;
+  @State enemyHintBarX: number = ENEMY_HINT_HIDDEN_X;
+  @State bossWarningAlpha: number = 0;
   @State tip: string = '';
   @State uiFactor: number = 1;
   @State left: number = 0;
@@ -292,6 +308,10 @@ export struct BattleView {
   private resultRestartTimer: number = 0;
   private resultAdvanced: boolean = false;
   private profile: PlayerProfile = new PlayerProfile();
+  private enemyHintStart: number = 0;
+  private enemyHintDriver: number = 0;
+  private bossWarningStart: number = 0;
+  private bossWarningDriver: number = 0;
 
   aboutToAppear(): void {
     const context = getContext(this) as common.Context;
@@ -316,6 +336,8 @@ export struct BattleView {
       this.loopId = 0;
     }
     this.stopResultDriver();
+    this.stopEnemyHint();
+    this.stopBossWarning();
     if (this.resultRestartTimer !== 0) {
       clearTimeout(this.resultRestartTimer);
       this.resultRestartTimer = 0;
@@ -343,6 +365,14 @@ export struct BattleView {
     paths.push(`${UI_ROOT}/ui/window/entrance/tower_lv_bg.png`);
     paths.push(`${UI_ROOT}/ui/window/entrance/critical.png`);
     paths.push(`${UI_ROOT}/ui/window/upgrade/card_star.png`);
+    // P4 弹窗 / 预警素材（Image 组件可直接 $rawfile，这里预加载避免首帧空白）。
+    paths.push(`${UI_ROOT}/ui/window/entrance/boss_warning.png`);
+    paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_bar.png`);
+    paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_icon.png`);
+    paths.push(`${UI_ROOT}/ui/window/entrance/hint_enemy_warn.png`);
+    paths.push(`${UI_ROOT}/ui/window/entrance/tower_master_bg.png`);
+    paths.push(`${UI_ROOT}/ui/window/upgrade/button_master.png`);
+    paths.push(`${UI_ROOT}/ui/window/upgrade/button_actived.png`);
     await this.assets?.load(paths.filter((path) => path.length > 0));
     if (this.disposed) {
       return;
@@ -395,6 +425,13 @@ export struct BattleView {
         if (this.phase === 'paused') {
           this.buildPauseOverlay();
         }
+        if (this.showTowerBook) {
+          this.buildTowerBook();
+        }
+        if (this.phase === 'running' || this.phase === 'preparation') {
+          this.buildEnemyHint();
+        }
+        this.buildBossWarning();
         if (this.phase === 'victory' || this.phase === 'defeat') {
           this.buildResultOverlay();
         }
@@ -643,7 +680,7 @@ export struct BattleView {
         .width(126 * this.uiFactor)
         .height(136 * this.uiFactor)
         .position({ x: 12 * this.uiFactor, y: 1161.5 * this.uiFactor })
-        .onClick(() => this.toggleBuildTray())
+        .onClick(() => this.toggleTowerBook())
 
       // 狂暴
       Image($rawfile(`${UI_ROOT}/ui/window/entrance/button_furry.png`))
@@ -732,6 +769,73 @@ export struct BattleView {
   private toggleBuildTray(): void {
     this.showBuildTray = !this.showBuildTray;
     this.syncUi();
+  }
+
+  private toggleTowerBook(): void {
+    this.showTowerBook = !this.showTowerBook;
+    this.syncUi();
+  }
+
+  /** 原版 EnemyHint：新波开始时提示条从屏外滑入，停留 3s 后滑出。 */
+  private triggerEnemyHint(): void {
+    this.stopEnemyHint();
+    this.enemyHintStart = Date.now();
+    this.enemyHintBarX = ENEMY_HINT_HIDDEN_X;
+    this.enemyHintDriver = setInterval(() => this.tickEnemyHint(), 33);
+  }
+
+  private tickEnemyHint(): void {
+    const elapsed = (Date.now() - this.enemyHintStart) / 1000;
+    this.enemyHintBarX = sampleEnemyHint(elapsed);
+    if (elapsed >= ENEMY_HINT_TOTAL_SECONDS) {
+      this.stopEnemyHint();
+    }
+  }
+
+  private stopEnemyHint(): void {
+    if (this.enemyHintDriver !== 0) {
+      clearInterval(this.enemyHintDriver);
+      this.enemyHintDriver = 0;
+    }
+  }
+
+  /** 原版 Boss 预警：两次红闪，总时长 2.2s。 */
+  private triggerBossWarning(): void {
+    this.stopBossWarning();
+    this.bossWarningStart = Date.now();
+    this.bossWarningAlpha = 0;
+    this.bossWarningDriver = setInterval(() => this.tickBossWarning(), 33);
+  }
+
+  private tickBossWarning(): void {
+    const elapsed = (Date.now() - this.bossWarningStart) / 1000;
+    this.bossWarningAlpha = sampleBossWarning(elapsed);
+    if (elapsed >= BOSS_WARNING_DURATION) {
+      this.stopBossWarning();
+    }
+  }
+
+  private stopBossWarning(): void {
+    if (this.bossWarningDriver !== 0) {
+      clearInterval(this.bossWarningDriver);
+      this.bossWarningDriver = 0;
+    }
+  }
+
+  private towerBookCards(series: number): TowerDefinition[] {
+    return this.towerDefinitions.filter((item: TowerDefinition) => item.series === series);
+  }
+
+  private towerBookStars(series: number): number {
+    const cards = this.towerBookCards(series);
+    let stars = 0;
+    for (const card of cards) {
+      const tower = this.engine.towers.find((item) => item.definitionId === card.id);
+      if (tower) {
+        stars += tower.level;
+      }
+    }
+    return stars;
   }
 
   /** 轻量提示：原版用飘字，这里用居中 Toast 代替。 */
@@ -869,6 +973,164 @@ export struct BattleView {
     .width(UI_WIDTH * this.uiFactor)
     .height(132 * this.uiFactor)
     .position({ x: 0, y: UI_HEIGHT * this.uiFactor - 132 * this.uiFactor })
+  }
+
+  /** 原版 EnemyHint：Head 常驻右侧，新波开始时 Bar 从屏外滑入 0.6s、停 3s、再滑出。 */
+  @Builder
+  private buildEnemyHint() {
+    Stack() {
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/hint_enemy_bar.png`))
+        .width(314 * this.uiFactor)
+        .height(151 * this.uiFactor)
+      Text(`第 ${this.wave} 波敌人`)
+        .fontSize(26 * this.uiFactor)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#ffffff')
+        .textShadow({ radius: 2 * this.uiFactor, color: '#7a1c16', offsetY: 1 * this.uiFactor })
+        .position({ x: 20 * this.uiFactor, y: 12 * this.uiFactor })
+      Text('敌人正在接近，注意布防')
+        .fontSize(20 * this.uiFactor)
+        .fontColor('#3a4650')
+        .position({ x: 20 * this.uiFactor, y: 78 * this.uiFactor })
+    }
+    .width(314 * this.uiFactor)
+    .height(151 * this.uiFactor)
+    .position({ x: this.enemyHintBarX * this.uiFactor, y: 300 * this.uiFactor })
+    .hitTestBehavior(HitTestMode.None)
+
+    Stack() {
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/hint_enemy_icon.png`))
+        .width(95 * this.uiFactor)
+        .height(97 * this.uiFactor)
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/hint_enemy_warn.png`))
+        .width(50 * this.uiFactor)
+        .height(72 * this.uiFactor)
+    }
+    .width(95 * this.uiFactor)
+    .height(97 * this.uiFactor)
+    .position({ x: 630.4 * this.uiFactor, y: 325 * this.uiFactor })
+    .onClick(() => this.triggerEnemyHint())
+  }
+
+  /** 原版 Boss 预警：boss_warning.png 全屏红闪两次。 */
+  @Builder
+  private buildBossWarning() {
+    if (this.bossWarningAlpha > 0) {
+      Image($rawfile(`${UI_ROOT}/ui/window/entrance/boss_warning.png`))
+        .width(UI_WIDTH * this.uiFactor)
+        .height(UI_HEIGHT * this.uiFactor)
+        .objectFit(ImageFit.Fill)
+        .opacity(this.bossWarningAlpha)
+        .hitTestBehavior(HitTestMode.None)
+    }
+  }
+
+  /** 原版炮塔图鉴：四个分组横幅 + 每组 6 张卡片 + 炮塔大师按钮。 */
+  @Builder
+  private buildTowerBook() {
+    Stack() {
+      Rect()
+        .width('100%')
+        .height('100%')
+        .fill('#CC08131C')
+        .onClick(() => this.toggleTowerBook())
+
+      Scroll() {
+        Column() {
+          ForEach(TOWER_BOOK_GROUPS, (group: TowerBookGroup) => {
+            Column() {
+              Stack() {
+                Rect()
+                  .width(690 * this.uiFactor)
+                  .height(64 * this.uiFactor)
+                  .fill(group.color)
+                  .borderRadius(8 * this.uiFactor)
+                Image($rawfile(`${UI_ROOT}/ui/window/upgrade/card_star.png`))
+                  .width(46 * this.uiFactor)
+                  .height(46 * this.uiFactor)
+                  .position({ x: 14 * this.uiFactor, y: 9 * this.uiFactor })
+                Text(`总星数: ${this.towerBookStars(group.series)}   ${group.name}`)
+                  .fontSize(28 * this.uiFactor)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#ffffff')
+                  .textShadow({ radius: 2 * this.uiFactor, color: '#5a2a00', offsetY: 1 * this.uiFactor })
+              }
+              .width(690 * this.uiFactor)
+              .height(64 * this.uiFactor)
+
+              Stack() {
+                Image($rawfile(`${UI_ROOT}/ui/window/entrance/tower_master_bg.png`))
+                  .width(690 * this.uiFactor)
+                  .height(360 * this.uiFactor)
+                  .objectFit(ImageFit.Fill)
+                Stack() {
+                  Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_master.png`))
+                    .width(243 * this.uiFactor)
+                    .height(85 * this.uiFactor)
+                  Text('炮塔大师')
+                    .fontSize(26 * this.uiFactor)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor('#ffffff')
+                }
+                .width(243 * this.uiFactor)
+                .height(85 * this.uiFactor)
+                .position({ x: 420 * this.uiFactor, y: 16 * this.uiFactor })
+                .onClick(() => this.showTip('炮塔大师：把同系列炮塔全部升至满级'))
+              }
+              .width(690 * this.uiFactor)
+              .height(360 * this.uiFactor)
+
+              Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceAround }) {
+                ForEach(this.towerBookCards(group.series), (tower: TowerDefinition) => {
+                  Stack() {
+                    Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_actived.png`))
+                      .width(208 * this.uiFactor)
+                      .height(228 * this.uiFactor)
+                    Image($rawfile(tower.asset))
+                      .width(150 * this.uiFactor)
+                      .height(130 * this.uiFactor)
+                      .objectFit(ImageFit.Contain)
+                      .position({ x: 29 * this.uiFactor, y: 14 * this.uiFactor })
+                    Text(tower.name)
+                      .fontSize(20 * this.uiFactor)
+                      .fontColor('#f2f8ff')
+                      .position({ x: 0, y: 152 * this.uiFactor })
+                      .width('100%')
+                      .textAlign(TextAlign.Center)
+                    Image($rawfile(`${UI_ROOT}/ui/window/upgrade/card_star.png`))
+                      .width(36 * this.uiFactor)
+                      .height(36 * this.uiFactor)
+                      .position({ x: 8 * this.uiFactor, y: 184 * this.uiFactor })
+                    Text(`0/${tower.maxLevel}`)
+                      .fontSize(18 * this.uiFactor)
+                      .fontColor('#dceaff')
+                      .position({ x: 48 * this.uiFactor, y: 190 * this.uiFactor })
+                  }
+                  .width(208 * this.uiFactor)
+                  .height(228 * this.uiFactor)
+                  .margin({ bottom: 12 * this.uiFactor })
+                }, (tower: TowerDefinition) => tower.id)
+              }
+              .width(690 * this.uiFactor)
+            }
+            .margin({ bottom: 24 * this.uiFactor })
+          }, (group: TowerBookGroup) => `tower_book_${group.series}`)
+        }
+        .width(690 * this.uiFactor)
+        .padding({ top: 70 * this.uiFactor, bottom: 70 * this.uiFactor })
+      }
+      .width(690 * this.uiFactor)
+      .height(UI_HEIGHT * this.uiFactor)
+      .scrollBar(BarState.Off)
+
+      Image($rawfile(`${UI_ROOT}/ui/window/upgrade/button_close.png`))
+        .width(64 * this.uiFactor)
+        .height(64 * this.uiFactor)
+        .position({ x: 636 * this.uiFactor, y: 24 * this.uiFactor })
+        .onClick(() => this.toggleTowerBook())
+    }
+    .width(UI_WIDTH * this.uiFactor)
+    .height(UI_HEIGHT * this.uiFactor)
   }
 
   @Builder
@@ -1397,9 +1659,29 @@ export struct BattleView {
 
   private handleBattleEvent(event: BattleEvent): void {
     this.audio.play(event.kind);
+    if (event.kind === 'wave' && event.value > 0) {
+      this.triggerEnemyHint();
+      if (this.waveHasBoss(event.value)) {
+        this.triggerBossWarning();
+      }
+    }
     if (event.kind === 'kill' || event.kind === 'sell') {
       this.persistCoins();
     }
+  }
+
+  private waveHasBoss(waveNumber: number): boolean {
+    const wave = this.level.waves[waveNumber - 1];
+    if (!wave) {
+      return false;
+    }
+    for (const group of wave.groups) {
+      const definition = this.enemyDefinitions.find((item: EnemyDefinition) => item.id === group.enemyId);
+      if (definition?.boss === true) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private persistCoins(): void {
